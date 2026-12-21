@@ -53,6 +53,8 @@ export const listConfig: Record<
   users: {
     fields: [
       ['id', '用户编号'],
+      ['username', '用户名'],
+      ['pending_username', '申请的新用户名'],
       ['nickname', '昵称'],
       ['email', '脱敏邮箱'],
       ['phone', '脱敏手机号'],

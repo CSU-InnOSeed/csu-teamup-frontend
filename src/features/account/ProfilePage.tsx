@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { student } from '../../shared/api'
 import { useAction } from '../../shared/hooks'
 import { type Me, type Profile } from '../../shared/model'
@@ -22,6 +22,17 @@ export function ProfilePage({ me, reload }: { me?: Me; reload: () => void }) {
   )
 }
 function ProfileForm({ profile, reload }: { profile: Profile; reload: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const request = useAction()
+  const next = profile.nickname_next_at
+  const [now, setNow] = useState(Date.now)
+  const locked = !!next && Date.parse(next) > now
+  useEffect(() => {
+    const delay = next ? Date.parse(next) - Date.now() : 0
+    if (!locked) return
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(delay, 0) + 1)
+    return () => clearTimeout(timer)
+  }, [next, locked, now])
   const [avatar, setAvatar] = useState(
     profile.avatar_id && profile.avatar_id !== '0' ? [profile.avatar_id] : [],
   )
@@ -30,6 +41,40 @@ function ProfileForm({ profile, reload }: { profile: Profile; reload: () => void
   const action = useAction()
   return (
     <Section>
+      <div className="form-grid">
+        <Field label="用户名">
+          <input readOnly value={profile.username || '未设置'} />
+        </Field>
+        {profile.pending_username ? (
+          <p role="status">已申请改为「{profile.pending_username}」，审核通过前请继续使用原用户名登录。</p>
+        ) : profile.username && (
+          <>
+            {profile.username_rejected && <p role="status">上次用户名修改申请未通过，可重新申请。</p>}
+            <button type="button" className="link-button accent" onClick={() => setEditing(!editing)}>
+              {editing ? '取消' : '申请修改用户名'}
+            </button>
+            {editing && (
+              <form className="form-grid" onSubmit={(event) => {
+                event.preventDefault()
+                const username = String(new FormData(event.currentTarget).get('username')).trim()
+                void request.run(async () => {
+                  await student.getJson('/me/username-requests', { method: 'POST', body: { username } })
+                  setEditing(false)
+                  reload()
+                })
+              }}>
+                <Field label="新用户名" required>
+                  <input name="username" required pattern="[A-Za-z][A-Za-z0-9_]{2,19}" maxLength={20}
+                    placeholder="字母开头，3–20 位字母、数字或下划线" />
+                </Field>
+                <small>管理员审核通过后，请使用新用户名或邮箱登录。</small>
+                <Failure error={request.error} />
+                <button className="button primary" disabled={request.busy}>提交审核</button>
+              </form>
+            )}
+          </>
+        )}
+      </div>
       <form
         className="form-grid"
         onSubmit={(event) => {
@@ -52,7 +97,7 @@ function ProfileForm({ profile, reload }: { profile: Profile; reload: () => void
             await student.getJson('/me', {
               method: 'PATCH',
               body: {
-                nickname: data.get('nickname'),
+                nickname: locked ? undefined : data.get('nickname'),
                 bio: data.get('bio'),
                 interests,
                 skills,
@@ -73,8 +118,9 @@ function ProfileForm({ profile, reload }: { profile: Profile; reload: () => void
           max={1}
         />
         <Field required label="昵称">
-          <input name="nickname" minLength={2} maxLength={20} required defaultValue={profile.nickname} />
+          <input key={profile.nickname} disabled={locked} name="nickname" minLength={2} maxLength={20} required defaultValue={profile.nickname} />
         </Field>
+        <small>{locked ? '本周已修改，下周一零点（北京时间）可再次修改。' : '昵称无需审核，每周可修改一次，按北京时间周一零点重置。'}</small>
         <Field label="个人介绍">
           <textarea name="bio" rows={4} maxLength={200} defaultValue={profile.bio} />
         </Field>

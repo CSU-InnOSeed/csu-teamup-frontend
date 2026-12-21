@@ -22,6 +22,7 @@ export function Login() {
   const [account, setAccount] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [nickname, setNickname] = useState('')
   const [username, setUsername] = useState('')
   const [usernameLookup, setUsernameLookup] = useState<{ username: string; status: UsernameStatus }>()
   const [proof, setProof] = useState(blankProof)
@@ -73,6 +74,7 @@ export function Login() {
     setAccount('')
     setPassword('')
     setConfirmation('')
+    setNickname('')
     setUsername('')
     setUsernameLookup(undefined)
     setProof(blankProof)
@@ -90,12 +92,13 @@ export function Login() {
                 email: proof.contact,
                 code: proof.code,
                 challenge_id: proof.challenge_id,
+                nickname: nickname.trim(),
                 username,
                 password,
                 agreement_version: 'v1',
                 return_to: returnTo,
               }
-            : { account: account.trim(), password, return_to: returnTo },
+            : { account: account.trim(), nickname: nickname.trim(), password, return_to: returnTo },
         )
         navigate(safePath(result.return_to || returnTo), { replace: true })
       } catch (error) {
@@ -156,6 +159,11 @@ export function Login() {
                     placeholder="用户名或邮箱"
                   />
                 </Field>
+                <Field label="昵称（选填）">
+                  <input value={nickname} maxLength={20} autoComplete="off"
+                    placeholder="留空保留当前昵称" onChange={(event) => setNickname(event.target.value)} />
+                </Field>
+                <small>填写新昵称将直接修改，每周限一次。</small>
                 <PasswordField
                   label="密码"
                   value={password}
@@ -211,6 +219,10 @@ export function Login() {
                             ? '暂时无法检查用户名，提交时会再次校验'
                             : '可使用字母、数字和下划线，登录时不区分大小写。'}
                 </small>
+                <Field label="昵称（选填）">
+                  <input value={nickname} maxLength={20} autoComplete="off"
+                    placeholder="2–20 个字符，默认使用用户名" onChange={(event) => setNickname(event.target.value)} />
+                </Field>
                 <PasswordField
                   label="密码（8–72 字节）"
                   value={password}

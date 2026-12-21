@@ -72,6 +72,13 @@ export function AdminList({ kind }: { kind: ListKind }) {
       return [
         ...(row.status === 'ACTIVE'
           ? [
+              ...(row.pending_username && row.username_request_id
+                ? ['approve', 'reject'].map((decision) => ({
+                    path: base + '/username-review',
+                    label: (decision === 'approve' ? '通过' : '驳回') + '改名为「' + row.pending_username + '」',
+                    body: { request_id: row.username_request_id, decision },
+                  }))
+                : []),
               { path: base + '/disable', label: '禁用', required: true },
               { path: base + '/revoke-sessions', label: '撤销会话' },
             ]
@@ -253,7 +260,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                       )}
                       {actions(row).map((item) => (
                         <button
-                          key={item.path}
+                          key={item.path + item.label}
                           className="link-button accent"
                           onClick={() => {
                             setNotice('')

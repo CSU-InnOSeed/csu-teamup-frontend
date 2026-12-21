@@ -73,6 +73,9 @@ export const contactNames: Record<string, string> = {
 export type Profile = {
   id: string
   username?: string
+  pending_username?: string
+  username_rejected?: boolean
+  nickname_next_at?: string
   nickname: string
   avatar_id?: string
   bio?: string
