@@ -52,6 +52,8 @@ test('顶部下拉刷新保持当前分类，横向手势不触发刷新', async
   const page = await app.page(2, true)
   await page.goto('/?category=SPORT')
   await expect(page.locator('.feed-empty')).toBeVisible()
+  // The initial guest feed can render before the authenticated school feed replaces it.
+  await expect(link(page.locator('.feed-empty'), '发起招募')).toBeVisible()
   const team = await app.publish()
   const pull = async (dx, dy) =>
     page.locator('.discover-feed').evaluate(

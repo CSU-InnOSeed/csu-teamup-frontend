@@ -10,6 +10,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
 type DateProps = {
   label: string
   value: string
+  minDate?: string
+  inputRequired?: boolean
   initial?: string
   required?: boolean
   error?: string
@@ -29,6 +31,9 @@ export function PublishDate(props: DateProps) {
       <div className="publish-date">
         <input
           id={id}
+          min={props.minDate}
+          required={props.inputRequired}
+          aria-describedby={error ? id + '-error' : undefined}
           disabled={props.disabled}
           type={props.timeOnly ? 'time' : dateOnly ? 'date' : 'datetime-local'}
           value={value}
@@ -39,13 +44,13 @@ export function PublishDate(props: DateProps) {
           <Icon name={props.timeOnly ? 'clock' : 'calendar'} size={18} />
         </button>
       </div>
-      {error && <small className="field-error">{error}</small>}
+      {error && <small id={id + '-error'} className="field-error">{error}</small>}
       {open && <Calendar {...props} close={() => setOpen(false)} />}
     </div>
   )
 }
 
-function Calendar({ label, value, initial, dateOnly, timeOnly, onChange, close }: DateProps & { close: () => void }) {
+function Calendar({ minDate, inputRequired, label, value, initial, dateOnly, timeOnly, onChange, close }: DateProps & { close: () => void }) {
   const now = toInputDate(new Date().toISOString())
   const today = now.slice(0, 10)
   const [day, setDay] = useState(timeOnly ? today : (value || initial || today).slice(0, 10))
@@ -83,6 +88,7 @@ function Calendar({ label, value, initial, dateOnly, timeOnly, onChange, close }
                 key={date}
                 style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
                 aria-label={date}
+                disabled={!!minDate && date < minDate}
                 aria-current={date === today ? 'date' : undefined}
                 aria-pressed={day === date}
                 onClick={() => setDay(date)}
@@ -95,11 +101,11 @@ function Calendar({ label, value, initial, dateOnly, timeOnly, onChange, close }
       </>}
       {!dateOnly && <TimeWheel time={time} setTime={setTime} />}
       <div className="spread calendar-actions">
-        <button type="button" className="link-button" onClick={() => commit('')}>清空</button>
+        <button type="button" className="link-button" disabled={inputRequired} onClick={() => commit('')}>清空</button>
         <button
           type="button"
           className="button primary"
-          disabled={!day.startsWith(month) || (!dateOnly && !time)}
+          disabled={(!!minDate && day < minDate) || !day.startsWith(month) || (!dateOnly && !time)}
           onClick={() => commit(timeOnly ? time : dateOnly ? day : day + 'T' + time)}
         >
           {timeOnly ? '确定 · ' + time : day.startsWith(month) ? '确定 · ' + Number(day.slice(5, 7)) + ' 月 ' + Number(day.slice(8)) + ' 日' : '请选择日期'}

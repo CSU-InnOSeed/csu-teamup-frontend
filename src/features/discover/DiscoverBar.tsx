@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/model'
 import { Icon } from '../../shared/ui/Icon'
+import { StartFields } from '../following/StartFields'
 import { isDate, shanghaiDay, timeOptions } from '../following/filters'
 import {
   filterKeys,
@@ -41,7 +42,9 @@ export function DiscoverBar({
   const applied = readSelection(params)
   const count = (seeking ? 0 : filterKeys.filter((key) => applied[key]).length) + Number(!!tag)
   const day = applied.time
-  const timeLabel = isDate(day) ? day.slice(5).replace('-', '月') + '日' : timeOptions[day] || '时间'
+  const clock = applied.start_after || (applied.evening ? '18:00' : '')
+  const label = isDate(day) ? day.slice(5).replace('-', '月') + '日' : timeOptions[day]
+  const timeLabel = [label, clock && clock + ' 起'].filter(Boolean).join(' ') || '时间'
   const toggle = (next: Menu, button: HTMLButtonElement) => {
     trigger.current = button
     setMenu(menu === next ? undefined : next)
@@ -89,11 +92,12 @@ export function DiscoverBar({
   }, [menu])
   useEffect(() => {
     if (!menu) return
+    const host = root.current
     function outside(event: Event) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setMenu(undefined)
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !host?.querySelector('dialog[open]')) {
         setMenu(undefined)
         trigger.current?.focus()
       }
@@ -172,7 +176,7 @@ export function DiscoverBar({
           {!seeking && (
             <>
               {dropdown('sort', applied.sort === 'start' ? '最近开始' : '智能排序', !!applied.sort)}
-              {dropdown('time', timeLabel, !!day)}
+              {dropdown('time', timeLabel, !!day || !!clock)}
             </>
           )}
         </div>
@@ -195,7 +199,7 @@ export function DiscoverBar({
           <div className="discover-shade" aria-hidden="true" onClick={() => setMenu(undefined)} />
           <div key={menu} className={'discover-dropdown ' + menu} role="dialog" aria-label={names[menu]}>
             {menu === 'sort' && optionList(sorts, applied.sort, (sort) => apply({ sort }))}
-            {menu === 'time' && <QuickTime value={day} apply={apply} render={optionList} />}
+            {menu === 'time' && <QuickTime initial={applied} apply={apply} render={optionList} />}
             {menu === 'filter' && (
               <FilterGrid
                 tags={tagList}
@@ -213,30 +217,22 @@ export function DiscoverBar({
   )
 }
 
-function DateChoice({ value, change }: { value: string; change: (date: string) => void }) {
-  return (
-    <input
-      type="date"
-      aria-label="指定日期"
-      min={shanghaiDay()}
-      required
-      value={value}
-      onChange={(e) => change(e.target.value)}
-    />
-  )
+function withStart(draft: Selection, time: string, clock: string): Selection {
+  return { ...draft, time, start_after: clock, evening: clock ? '' : draft.evening }
 }
 
 function QuickTime({
-  value,
+  initial,
   apply,
   render,
 }: {
-  value: string
+  initial: Selection
   apply: (changes: Changes) => void
   render: (options: Record<string, string>, value: string, choose: (v: string) => void) => React.ReactNode
 }) {
+  const value = initial.time
   const [custom, setCustom] = useState(isDate(value))
-  const [date, setDate] = useState(isDate(value) ? value : shanghaiDay())
+  const [draft, setDraft] = useState({ ...initial, time: isDate(value) ? value : shanghaiDay() })
   return (
     <>
       {render(times, custom ? 'date' : value, (v) => (v === 'date' ? setCustom(true) : apply(selectTime(v))))}
@@ -245,10 +241,10 @@ function QuickTime({
           className="discover-date"
           onSubmit={(e) => {
             e.preventDefault()
-            apply({ time: date })
+            apply({ time: draft.time, start_after: draft.start_after, evening: draft.evening })
           }}
         >
-          <DateChoice value={date} change={setDate} />
+          <StartFields day={draft.time} clock={draft.start_after} change={(day, clock) => setDraft(withStart(draft, day, clock))} />
           <button className="button primary">确定</button>
         </form>
       )}
@@ -280,7 +276,7 @@ function FilterGrid({
       type="button"
       disabled={key === 'evening' && draft.time === 'undated'}
       aria-pressed={draft[key] === 'true'}
-      onClick={() => setDraft({ ...draft, [key]: draft[key] ? '' : 'true' })}
+      onClick={() => setDraft({ ...draft, [key]: draft[key] ? '' : 'true', ...(key === 'evening' && { start_after: '' }) })}
     >
       {label}
     </button>
@@ -340,7 +336,7 @@ function FilterGrid({
                   {key === 'time' && switcher('evening', '晚上 18:00 起')}
                 </div>
                 {key === 'time' && custom && (
-                  <DateChoice value={draft.time} change={(time) => setDraft({ ...draft, time })} />
+                  <StartFields day={draft.time} clock={draft.start_after} change={(day, clock) => setDraft(withStart(draft, day, clock))} />
                 )}
               </fieldset>
             ))}

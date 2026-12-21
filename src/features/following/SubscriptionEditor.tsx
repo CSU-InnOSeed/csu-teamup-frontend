@@ -1,7 +1,8 @@
 import { useContext, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { event } from '../../shared/api'
-import { type Sub, type Filters, payload, timeOptions as times, isDate, shanghaiDay } from './filters'
+import { StartFields } from './StartFields'
+import { validStart, type Sub, type Filters, payload, timeOptions as times, isDate, shanghaiDay } from './filters'
 import { Categories } from '../../shared/categories'
 import { useAction, useCommand, useEntries, useResource } from '../../shared/hooks'
 import { categoryNames, feeNames, type Entry, type Me } from '../../shared/model'
@@ -27,7 +28,8 @@ export function FilterSummary({
     categories.find((c) => c.code === f.category)?.name || categoryNames[f.category] || f.category,
     f.q.trim(),
     times[f.time] || f.time,
-    f.evening && '晚上',
+    f.start_after && f.start_after + ' 起',
+    f.evening && '晚上 18:00 起',
     f.fee_type && feeNames[f.fee_type],
     f.location_type === 'ONLINE' ? '线上' : f.location_type === 'OFFLINE' ? '线下' : '',
     f.join_mode === 'DIRECT' ? '直接加入' : f.join_mode === 'APPLICATION' ? '申请审核' : '',
@@ -53,6 +55,7 @@ export function SubscriptionEditor({
 }) {
   const categories = useContext(Categories)
   const [f, set] = useState<Filters>(payload(initial))
+  const [customDate, setCustomDate] = useState(isDate(initial.time))
   const [ignoreConflicts, setIgnoreConflicts] = useState(false)
   const [upgrade, setUpgrade] = useState(false)
   const legacy = sub?.match_version === 1 && !upgrade
@@ -69,6 +72,8 @@ export function SubscriptionEditor({
   const [chosen, setChosen] = useState(scope)
   const valid =
     (!initial.hide_conflicts || ignoreConflicts) &&
+    (!customDate || isDate(f.time)) &&
+    validStart(f.time, f.start_after || '', !!f.evening) &&
     (!isDate(f.time) || f.time >= shanghaiDay()) &&
     Object.values(payload(f)).some(Boolean) &&
     !!name.trim() &&
@@ -133,7 +138,10 @@ export function SubscriptionEditor({
               checked={upgrade}
               onChange={(e) => {
                 setUpgrade(e.target.checked)
-                if (!e.target.checked) set(payload(initial))
+                if (!e.target.checked) {
+                  setCustomDate(isDate(initial.time))
+                  set(payload(initial))
+                }
               }}
             />
             升级匹配方式，包含公开地点、参与要求和组合关键词
@@ -162,18 +170,20 @@ export function SubscriptionEditor({
             <Field label="竞赛组队方式">
               <select
                 value={f.seeking ? 'seek' : 'team'}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setCustomDate(false)
                   set({
                     ...f,
                     seeking: e.target.value === 'seek',
                     time: '',
+                    start_after: '',
                     evening: false,
                     fee_type: '',
                     join_mode: '',
                     location_type: '',
                     include_full: false,
                   })
-                }
+                }}
               >
                 <option value="team">找队伍</option>
                 <option value="seek">求组队</option>
@@ -243,10 +253,11 @@ export function SubscriptionEditor({
             <div className="columns">
               <Field label="活动时间">
                 <select
-                  value={isDate(f.time) ? 'date' : f.time}
+                  value={customDate ? 'date' : f.time}
                   onChange={(e) => {
+                    setCustomDate(e.target.value === 'date')
                     const time = e.target.value === 'date' ? shanghaiDay() : e.target.value
-                    set({ ...f, time, evening: time !== 'undated' && f.evening })
+                    set({ ...f, time, start_after: '', evening: time !== 'undated' && f.evening })
                   }}
                 >
                   <option value="">不限</option>
@@ -260,16 +271,9 @@ export function SubscriptionEditor({
                   {!legacy && <option value="date">指定日期</option>}
                 </select>
               </Field>
-              {isDate(f.time) && (
-                <Field label="指定日期">
-                  <input
-                    type="date"
-                    min={shanghaiDay()}
-                    required
-                    value={f.time}
-                    onChange={(e) => set({ ...f, time: e.target.value })}
-                  />
-                </Field>
+              {customDate && (
+                <StartFields day={f.time} clock={f.start_after || ''}
+                  change={(time, clock) => set({ ...f, time, start_after: clock, evening: !clock && f.evening })} />
               )}
               {!legacy && (
                 <Field label="活动费用">
@@ -314,7 +318,7 @@ export function SubscriptionEditor({
                 <input
                   type="checkbox"
                   checked={!!f.evening}
-                  onChange={(e) => set({ ...f, evening: e.target.checked })}
+                  onChange={(e) => set({ ...f, evening: e.target.checked, start_after: '' })}
                   disabled={f.time === 'undated'}
                 />
                 晚上 18:00 起

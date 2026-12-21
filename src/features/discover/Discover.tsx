@@ -4,7 +4,7 @@ import { loginPath } from '../../shared/navigation'
 import { event, query } from '../../shared/api'
 import { useEntries, useResource, useSession } from '../../shared/hooks'
 import { categoryOrder, type Category, type Entry, type Me } from '../../shared/model'
-import { isDate, shanghaiDay } from '../following/filters'
+import { isDate, shanghaiDay, validStart } from '../following/filters'
 import { Failure } from '../../shared/ui/Feedback'
 import { Icon } from '../../shared/ui/Icon'
 import { Modal } from '../../shared/ui/Modal'
@@ -96,6 +96,7 @@ export default function Discover({
         (!!campusId && !campusInfo))) ||
     (requestedScope === 'city' && (!cityId || (!!cities.data && !cityInfo)))
   const timeValue = seeking ? '' : params.get('time') || ''
+  const invalidStart = !seeking && !validStart(timeValue, params.get('start_after') || '', params.get('evening') === 'true')
   const expired = isDate(timeValue) && timeValue < shanghaiDay()
   const badCategory = !!category && !!categories.data && !choices.some((c) => c.code === category)
   useEffect(() => {
@@ -181,10 +182,12 @@ export default function Discover({
         <Failure error={categories.error} retry={categories.reload} />
       </div>
       <main className="page tab-page">
-        {expired || badCategory || (params.has('hide_conflicts') && !signedIn) ? (
+        {invalidStart || expired || badCategory || (params.has('hide_conflicts') && !signedIn) ? (
           <div className="banner stack">
             <p>
-              {expired
+              {invalidStart
+                ? '最早开始时间无效，请指定日期并重新选择时刻。'
+                : expired
                 ? '指定日期已过，请重新选择日期。'
                 : badCategory
                   ? '当前分类已不可用。'
@@ -192,7 +195,8 @@ export default function Discover({
             </p>
             <button
               className="link-button"
-              onClick={() => update({ [expired ? 'time' : badCategory ? 'category' : 'hide_conflicts']: '' })}
+              onClick={() => update(expired ? { time: '', start_after: '', evening: '' } :
+                { [invalidStart ? 'start_after' : badCategory ? 'category' : 'hide_conflicts']: '' })}
             >
               移除这项条件
             </button>
@@ -231,6 +235,7 @@ export default function Discover({
             tag={activeTag}
             onTags={setTags}
             showAll={showAll}
+            clearClock={() => update({ start_after: '' })}
             clear={() =>
               update({
                 q: '',
@@ -242,7 +247,7 @@ export default function Discover({
             }
           />
         )}
-        {active && signedIn && me && !scopeUnavailable && params.get('subscribe') === '1' && (
+        {active && signedIn && me && !scopeUnavailable && !invalidStart && !expired && params.get('subscribe') === '1' && (
           <Suspense fallback={null}>
             <Subscribe path={feedPath} entry={entry} me={me} onClose={() => update({ subscribe: '' })} />
           </Suspense>

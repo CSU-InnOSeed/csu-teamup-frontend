@@ -1,3 +1,4 @@
+import { PublishDate } from '../publish/PublishDate'
 import { verificationReason } from '../../shared/errorMessages'
 import { type FormEvent, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -139,6 +140,7 @@ export function VerificationPage({ reloadMe }: { reloadMe: () => void }) {
 }
 
 function VerificationForm({ onDone }: { onDone: () => void }) {
+  const [expires, setExpires] = useState('')
   const [school, setSchool] = useState('')
   const [campus, setCampus] = useState('')
   const [ids, setIds] = useState<string[]>([])
@@ -150,7 +152,6 @@ function VerificationForm({ onDone }: { onDone: () => void }) {
     const form = new FormData(event.currentTarget)
     void action.run(async () => {
       if (!ids.length) throw new Error('请上传至少一张清晰的校园身份证明')
-      const expires = String(form.get('expires') || '')
       await student.getJson('/verification-requests', {
         method: 'POST',
         body: {
@@ -190,9 +191,7 @@ function VerificationForm({ onDone }: { onDone: () => void }) {
           <Field label="学号" required>
             <input name="student_no" required minLength={2} maxLength={40} autoComplete="off" />
           </Field>
-          <Field label="证件有效期（选填）">
-            <input name="expires" type="date" />
-          </Field>
+          <PublishDate label="证件有效期（选填）" dateOnly value={expires} onChange={setExpires} />
           <Field label="补充说明（选填）">
             <textarea name="note" rows={2} maxLength={300} />
           </Field>

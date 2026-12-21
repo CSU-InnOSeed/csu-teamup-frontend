@@ -11,6 +11,41 @@
   gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.app-shell .panel.card-intentions {
+  display: grid;
+  gap: 18px;
+}
+.card-intentions > h2 { margin-bottom: 0; }
+.card-intentions .field { margin: 0; gap: 7px; }
+.card-intentions .quick-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.app-shell .card-intentions .quick-filters button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 6px 16px;
+  min-height: 36px;
+}
+.app-shell .card-intentions .quick-filters button[aria-pressed=true] {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  font-weight: 650;
+}
+.binding-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 18px;
+  align-items: center;
+  padding: 6px 0;
+}
+.binding-row + .binding-row { border-top: 1px solid var(--line); }
+.binding-row p { text-align: right; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .app-shell .card-intentions .columns { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .binding-row { grid-template-columns: minmax(0,1fr) auto; gap: 3px 12px; }
+  .binding-row p { grid-row: 2; text-align: left; }
+  .binding-row button { grid-column: 2; grid-row: 1/3; }
+}
 .mail-hours .field { margin: 0; }
 .field {
   display: grid;

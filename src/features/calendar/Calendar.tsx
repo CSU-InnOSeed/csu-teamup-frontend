@@ -1,3 +1,4 @@
+import { PublishDate } from '../publish/PublishDate'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { query, student } from '../../shared/api'
@@ -191,14 +192,12 @@ export default function Calendar() {
             }
           />
           {date && (
-            <label className="field">
-              <span>选择日期</span>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setParams({ team_id, date: e.target.value }, { replace: true })}
-              />
-            </label>
+            <PublishDate
+              label="选择日期"
+              dateOnly
+              value={date}
+              onChange={(next) => setParams(next ? { team_id, date: next } : { team_id }, { replace: true })}
+            />
           )}
         </Section>
         <Failure error={list.error} retry={list.reload} />

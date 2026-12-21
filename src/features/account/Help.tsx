@@ -41,6 +41,7 @@ export function Help() {
       <main className="page stack">
         <Section title="意见反馈">
           <p>遇到任何问题、或者觉得哪里还能优化，都可以直接告诉我们。每条反馈我们都会认真处理，处理进度与回复会出现在“我的反馈”里。</p>
+          <p>如果有对项目任何的建议，或是对我们的团队感兴趣，欢迎加入QQ群：1136326420</p>
           <div className="inline wrap feedback-links">
             <FeedbackEntry />
             {session && <Link className="button" to="/me/feedback">我的反馈</Link>}

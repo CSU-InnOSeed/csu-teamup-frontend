@@ -1,8 +1,9 @@
 import { feeNames } from '../../shared/model'
-import { timeOptions } from '../following/filters'
+import { isDate, timeOptions } from '../following/filters'
 
 export const filterKeys = [
   'time',
+  'start_after',
   'location_type',
   'join_mode',
   'include_full',
@@ -28,5 +29,5 @@ export const groups = [
   ['排序', 'sort', sorts],
 ] as const
 export function selectTime(time: string): Record<string, string> {
-  return time === 'undated' ? { time, evening: '' } : { time }
+  return { time, ...(!isDate(time) && { start_after: '' }), ...(time === 'undated' && { evening: '' }) }
 }

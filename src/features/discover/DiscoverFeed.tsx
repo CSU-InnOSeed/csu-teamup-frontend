@@ -22,6 +22,7 @@ type FeedProps = {
   filtered: boolean
   tag: string
   onTags: (tags: string[]) => void
+  clearClock: () => void
   clear: () => void
   showAll: () => void
 }
@@ -37,6 +38,7 @@ export function DiscoverFeed({
   tag,
   onTags,
   clear,
+  clearClock,
   onSubscribe,
 }: FeedProps) {
   const [data, setData] = useState<Results>()
@@ -209,6 +211,7 @@ export function DiscoverFeed({
         <div className="feed-empty" role="status">
           <CampusScene />
           <h2>{emptyTitle}</h2>
+          {f.start_after && <button className="link-button accent" onClick={clearClock}>清除时刻，查看当天活动</button>}
           {!me?.verification.verified ? (
             active && (
               <VerificationGuide

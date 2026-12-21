@@ -2,6 +2,7 @@ import { query } from '../../shared/api'
 
 export type Filters = {
   fee_type?: string
+  start_after?: string
   evening?: boolean
   hide_conflicts?: boolean
   sort?: string
@@ -35,6 +36,7 @@ export function readFilters(path: string): Filters {
     seeking: p.get('seeking') === 'true',
     category: p.get('category') || '',
     q: p.get('q') || '',
+    start_after: p.get('start_after') || undefined,
     evening: p.get('evening') === 'true',
     hide_conflicts: p.get('hide_conflicts') === 'true',
     sort: p.get('sort') || '',
@@ -54,6 +56,7 @@ export function discoverPath(f: Filters) {
     category: f.category,
     seeking: f.seeking ? 'true' : undefined,
     q: f.q,
+    start_after: f.start_after || undefined,
     evening: f.evening ? 'true' : undefined,
     hide_conflicts: f.hide_conflicts ? 'true' : undefined,
     sort: f.sort,
@@ -74,6 +77,7 @@ export function payload(f: Filters) {
     seeking: !!f.seeking,
     q: q.trim(),
     fee_type: f.fee_type || '',
+    start_after: f.start_after || undefined,
     evening: !!f.evening,
     time,
     location_type,
@@ -91,4 +95,7 @@ export const timeOptions: Record<string, string> = {
   undated: '时间待定',
 }
 export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s)
+export const validStart = (day: string, clock: string, evening: boolean) =>
+  !clock || (!evening && isDate(day) && Number.isFinite(Date.parse(day)) &&
+    new Date(day).toISOString().slice(0, 10) === day && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock))
 export const shanghaiDay = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)

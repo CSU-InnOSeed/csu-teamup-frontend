@@ -123,7 +123,7 @@ function Editor({ initial, me, reload }: { initial: SavedCard; me: Me; reload: (
           <p className="muted">保存草稿后仅自己可见。开启后，可以在个人求组队帖中关联名片，向可见范围内的同学展示。</p>
         )}
       </Section>
-      <Section className="stack" title="我想参加">
+      <Section className="stack card-intentions" title="我想参加">
         <p className="muted">至少选择一个分类，填写项目或角色。请勿填写真实姓名、学号和联系方式。</p>
         <div className="quick-filters" role="group" aria-label="意向分类">
           {categories
@@ -143,7 +143,7 @@ function Editor({ initial, me, reload }: { initial: SavedCard; me: Me; reload: (
                     })
                   }
                 >
-                  {c.name}
+                  {selected && <span aria-hidden="true">✓ </span>}{c.name}
                 </button>
               )
             })}

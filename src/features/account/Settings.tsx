@@ -68,32 +68,36 @@ export function Settings({
           student.set(null)
           navigate('/login?changed=1', { replace: true })
         }} />}
-        <Section title="登录邮箱">
-          <p>{email || '未绑定'}</p>
-          <button
-            className="link-button accent"
-            onClick={() => {
-              setOld(blankProof)
-              setNext(blankProof)
-              setFlow(email ? 'change-email' : 'bind-email')
-            }}
-          >
-            {email ? '更换邮箱' : '绑定邮箱'}
-          </button>
-          {!email && <p className="muted">绑定邮箱后可用于安全验证，手机号仍可继续使用。</p>}
-        </Section>
-        <Section title="手机号">
-          <p>{phone ? phone.replace(/^\+86/, '').replace(/(\d{3})\d{4}(\d{4})$/, '$1****$2') : '未绑定'}</p>
-          <button
-            className="link-button accent"
-            onClick={() => {
-              setOld(blankProof)
-              setNext(blankProof)
-              setFlow(phone ? 'change' : 'bind-phone')
-            }}
-          >
-            {phone ? '更换手机号' : '绑定手机号'}
-          </button>
+        <Section title="账号绑定">
+          <div className="binding-row">
+            <strong>登录邮箱</strong>
+            <p>{email || '未绑定'}</p>
+            <button
+              className="link-button accent"
+              onClick={() => {
+                setOld(blankProof)
+                setNext(blankProof)
+                setFlow(email ? 'change-email' : 'bind-email')
+              }}
+            >
+              {email ? '更换邮箱' : '绑定邮箱'}
+            </button>
+          </div>
+          <div className="binding-row">
+            <strong>手机号</strong>
+            <p>{phone ? phone.replace(/^\+86/, '').replace(/(\d{3})\d{4}(\d{4})$/, '$1****$2') : '未绑定'}</p>
+            <button
+              className="link-button accent"
+              onClick={() => {
+                setOld(blankProof)
+                setNext(blankProof)
+                setFlow(phone ? 'change' : 'bind-phone')
+              }}
+            >
+              {phone ? '更换手机号' : '绑定手机号'}
+            </button>
+          </div>
+          {!email && <small className="muted">绑定邮箱后可用于安全验证，手机号仍可继续使用。</small>}
         </Section>
         <NotificationSettings email={email} />
         <ChatSettings />
