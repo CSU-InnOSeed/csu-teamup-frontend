@@ -5,24 +5,22 @@ import { event, query } from '../../shared/api'
 import { useEntries, useResource, useSession } from '../../shared/hooks'
 import { categoryOrder, type Category, type Entry, type Me } from '../../shared/model'
 import { isDate, shanghaiDay, validStart } from '../following/filters'
-import { Failure } from '../../shared/ui/Feedback'
+import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Icon } from '../../shared/ui/Icon'
-import { Modal } from '../../shared/ui/Modal'
-import { LocationChoice } from '../../shared/ui/SchoolFields'
 import { DiscoverBar } from './DiscoverBar'
 import { filterKeys } from './filterOptions'
 import { DiscoverFeed } from './DiscoverFeed'
 import { VerificationHelp } from './SearchResume'
-import { locateCity } from './location'
+import { useLocatedCity } from './location'
 
 const Subscribe = lazy(() => import('../following/Subscribe'))
 export default function Discover({
-  me,
+  profile,
   categories,
   active,
   savedSearch,
 }: {
-  me?: Me
+  profile: ReturnType<typeof useResource<Me>>
   categories: ReturnType<typeof useResource<Category[]>>
   active: boolean
   savedSearch: string
@@ -31,70 +29,51 @@ export default function Discover({
   const [entry, setEntry] = useState<'EMPTY' | 'RESULTS'>()
   const navigate = useNavigate()
   const params = active ? current : new URLSearchParams(savedSearch)
-  const [panel, setPanel] = useState<'location' | 'verify'>()
+  const [showVerification, setShowVerification] = useState(false)
+  const me = profile.data
   const [tags, setTags] = useState<string[]>([])
-  const [locatedCity, setLocatedCity] = useState<Entry | null>()
   const identity = me?.verification.verified ? me.verification.identity : undefined
-  const requestedScope = params.get('scope')
-  const requestedSchool = params.get('school_id')
-  const campusId = identity ? params.get('campus_id') || undefined : undefined
-  const selectedCityId = params.get('city_id') || undefined
   const category = params.get('category') || ''
   const seeking = category === 'COMPETITION' && params.get('seeking') === 'true'
   const keyword = params.get('q') || ''
   const activeTag = params.get('tag') || ''
   const signedIn = Boolean(useSession())
-  const school = useEntries(
-    identity && (panel === 'location' || requestedScope === 'school') ? '/schools' : null,
-  )
-  const campus = useResource<Entry[]>(identity ? '/schools/' + identity.school_id + '/campuses' : null)
-  const cities = useEntries(
-    panel === 'location' || selectedCityId || requestedScope === 'city' ? '/cities' : null,
-  )
-  const campusInfo = campus.data?.find((item) => item.id === campusId)
-  const schoolInfo = school.data?.find((item) => item.id === identity?.school_id)
-  const cityId = selectedCityId || locatedCity?.id || identity?.city_id
-  const cityInfo = locatedCity?.id === cityId ? locatedCity : cities.data?.find((item) => item.id === cityId)
-  const defaultScope = selectedCityId && !requestedScope ? 'city' : 'all'
-  const scope =
-    requestedScope === 'school' && identity
-      ? 'school'
-      : requestedScope === 'city' && cityId
-        ? 'city'
-        : defaultScope
-  const autoLocate = !requestedScope && !selectedCityId
-  const preferredCity = autoLocate ? locatedCity : null
-  const locationLabel =
-    scope === 'school'
-      ? campusInfo?.name || schoolInfo?.name || '本校'
-      : scope === 'city'
-        ? cityInfo?.name || '本市'
-        : preferredCity
-          ? preferredCity.name + '优先'
-          : '全部地区'
+  const waitingForProfile = signedIn && !me
+  const autoLocate = !waitingForProfile && !me?.verification.verified
+  const locatedCity = useLocatedCity(active && autoLocate)
+  const locating = autoLocate && locatedCity === undefined
+  const cities = useEntries(active && identity?.city_id ? '/cities' : null)
+  const cityId = autoLocate ? locatedCity?.id : identity?.city_id
+  const cityName = autoLocate ? locatedCity?.name : cities.data?.find((city) => city.id === cityId)?.name
+
+  // 本校订阅链接可以缩小范围，链接中的其他学校和城市不能覆盖自动匹配的地区。
+  const requestedSchool = params.get('school_id')
+  const schoolOnly =
+    params.get('scope') === 'school' && identity && (!requestedSchool || requestedSchool === identity.school_id)
+  const campusId = schoolOnly ? params.get('campus_id') : null
+  const campuses = useResource<Entry[]>(campusId ? '/schools/' + identity?.school_id + '/campuses' : null)
+  const campus = campuses.data?.find((item) => item.id === campusId)
+  const scope = schoolOnly ? 'school' : cityId ? 'city' : 'all'
+  const locationLabel = waitingForProfile ? '核对中…' : locating ? '定位中…' : cityId ? cityName || '本市' : '全国'
   const activeFilters = seeking ? [] : filterKeys.filter((key) => params.has(key))
   const filtered = Boolean(category || keyword || activeTag || activeFilters.length)
-  const showAll = () => update({ scope: 'all', campus_id: '', school_id: '', city_id: '' })
   const choices = categoryOrder.flatMap((code) =>
     (categories.data || []).filter((item) => item.code === code && item.enabled),
   )
-  const feedScope = query('/recruitments', {
+  const filters = {
     scope,
     school_id: scope === 'school' ? identity?.school_id : undefined,
-    campus_id: scope === 'school' ? campusInfo?.id : undefined,
-    city_id: scope === 'city' ? cityId : undefined,
-    preferred_city_id: preferredCity?.id,
+    campus_id: campus?.id,
+    city_id: cityId,
     seeking: seeking ? 'true' : undefined,
     q: keyword,
     ...Object.fromEntries(activeFilters.map((key) => [key, params.get(key) || undefined])),
-  })
-  const feedPath = category ? feedScope + '&category=' + encodeURIComponent(category) : feedScope
-  const scopeUnavailable =
-    (requestedScope === 'school' &&
-      (!identity ||
-        (!!requestedSchool && requestedSchool !== identity.school_id) ||
-        (!!campusId && !campusInfo))) ||
-    (requestedScope === 'city' && (!cityId || (!!cities.data && !cityInfo)))
+    category,
+  }
+  const feedPath = query('/recruitments', filters)
+  // 订阅接口只接受学校或城市其中一种范围。
+  const subscriptionPath = schoolOnly ? query('/recruitments', { ...filters, city_id: undefined }) : feedPath
+  const waitingForScope = waitingForProfile || locating || !!(campusId && !campus)
   const timeValue = seeking ? '' : params.get('time') || ''
   const invalidStart = !seeking && !validStart(timeValue, params.get('start_after') || '', params.get('evening') === 'true')
   const expired = isDate(timeValue) && timeValue < shanghaiDay()
@@ -102,16 +81,6 @@ export default function Discover({
   useEffect(() => {
     if (active) event('discovery_view')
   }, [active])
-  useEffect(() => {
-    if (!active || !autoLocate || filtered || locatedCity !== undefined) return
-    let subscribed = true
-    void locateCity().then((city) => {
-      if (subscribed && !window.scrollY) setLocatedCity(city ?? null)
-    })
-    return () => {
-      subscribed = false
-    }
-  }, [active, autoLocate, filtered, locatedCity])
 
   function update(values: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -131,15 +100,10 @@ export default function Discover({
           </h1>
         </header>
         <div className="discover-query">
-          <button
-            className="link-button school-picker"
-            onClick={() => setPanel('location')}
-            aria-haspopup="dialog"
-          >
+          <span className="school-picker" aria-live="polite">
             <Icon name="pin" size={17} />
             <span>{locationLabel}</span>
-            <Icon name="down" size={14} />
-          </button>
+          </span>
           <form
             className="search-box"
             role="search"
@@ -179,6 +143,14 @@ export default function Discover({
             update={update}
           />
         )}
+        {schoolOnly && (
+          <button
+            className="link-button"
+            onClick={() => update({ scope: '', campus_id: '', school_id: '', city_id: '' })}
+          >
+            {campus?.name || '本校'} · 取消范围限制
+          </button>
+        )}
         <Failure error={categories.error} retry={categories.reload} />
       </div>
       <main className="page tab-page">
@@ -201,20 +173,17 @@ export default function Discover({
               移除这项条件
             </button>
           </div>
-        ) : scopeUnavailable ? (
-          <div className="banner stack">
-            <p>
-              {signedIn && (!me || campus.loading)
-                ? '正在核对校园范围…'
-                : '当前地区条件不可用，请核对校园认证或重新选择地区。'}
-            </p>
-            <button className="link-button" onClick={() => setPanel('location')}>
-              重新选择地区
-            </button>
-          </div>
+        ) : waitingForProfile && profile.error ? (
+          <Failure error={profile.error} retry={profile.reload} />
+        ) : campusId && campuses.error ? (
+          <Failure error={campuses.error} retry={campuses.reload} />
+        ) : campusId && campuses.data && !campus ? (
+          <p className="banner">该校区已不可用，请取消范围限制。</p>
+        ) : waitingForScope ? (
+          <Skeleton />
         ) : (
           <DiscoverFeed
-            explain={() => setPanel('verify')}
+            explain={() => setShowVerification(true)}
             key={feedPath + ':' + signedIn + ':' + (me?.account.id || '') + ':' + (identity?.school_id || '')}
             me={me}
             path={feedPath}
@@ -234,7 +203,6 @@ export default function Discover({
             keyword={keyword}
             tag={activeTag}
             onTags={setTags}
-            showAll={showAll}
             clearClock={() => update({ start_after: '' })}
             clear={() =>
               update({
@@ -247,35 +215,14 @@ export default function Discover({
             }
           />
         )}
-        {active && signedIn && me && !scopeUnavailable && !invalidStart && !expired && params.get('subscribe') === '1' && (
+        {active && signedIn && me && !waitingForScope && !invalidStart && !expired && params.get('subscribe') === '1' && (
           <Suspense fallback={null}>
-            <Subscribe path={feedPath} entry={entry} me={me} onClose={() => update({ subscribe: '' })} />
+            <Subscribe path={subscriptionPath} entry={entry} me={me} onClose={() => update({ subscribe: '' })} />
           </Suspense>
         )}
       </main>
-      {active && panel === 'verify' && (
-        <VerificationHelp signedIn={signedIn} path={feedPath} close={() => setPanel(undefined)} />
-      )}
-      {active && panel === 'location' && (
-        <Modal title="选择浏览地区" onClose={() => setPanel(undefined)}>
-          <LocationChoice
-            cities={cities}
-            campuses={campus}
-            schoolName={identity ? schoolInfo?.name || '本校' : undefined}
-            scope={scope}
-            campusId={campusId}
-            cityId={cityId}
-            onPick={(nextScope, id) => {
-              update({
-                scope: nextScope,
-                school_id: '',
-                campus_id: nextScope === 'school' ? id : '',
-                city_id: nextScope === 'city' ? id : '',
-              })
-              setPanel(undefined)
-            }}
-          />
-        </Modal>
+      {active && showVerification && !waitingForScope && (
+        <VerificationHelp signedIn={signedIn} path={feedPath} close={() => setShowVerification(false)} />
       )}
       <Link
         className="discover-publish"

@@ -229,6 +229,10 @@
   background: var(--surface);
 }
 .school-picker {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font-weight: 500;
   padding: 0 8px 0 0;
   border-right: 1px solid #d8e1dc;
   color: var(--ink);
