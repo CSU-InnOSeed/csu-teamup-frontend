@@ -28,7 +28,7 @@ export const listConfig: Record<
       ['created_at', '提交时间'],
       ['review_by', '处理期限'],
     ],
-    statuses: { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已退回', WITHDRAWN: '已撤回' },
+    statuses: { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已退回', WITHDRAWN: '已撤回', REVOKED: '已撤销' },
     defaultStatus: 'PENDING',
   },
   recruitments: {
