@@ -166,13 +166,16 @@ export function useCommand(api: Api = student) {
 export const useAdminSession = () => useSession(admin)
 
 export function useCampusLabel(me?: Me) {
-  const identity = me?.verification.identity
+  const { school, campus } = useCampusNames(me?.verification.identity)
+  return [school, campus].filter(Boolean).join(' · ')
+}
+
+export function useCampusNames(identity?: Me['verification']['identity']) {
   const schools = useEntries(identity ? '/schools' : null)
   const campuses = useResource<Entry[]>(identity ? '/schools/' + identity.school_id + '/campuses' : null)
-  return [
-    schools.data?.find((item) => item.id === identity?.school_id)?.name,
-    campuses.data?.find((item) => item.id === identity?.campus_id)?.name,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  return {
+    loading: schools.loading || campuses.loading,
+    school: schools.data?.find((item) => item.id === identity?.school_id)?.name,
+    campus: campuses.data?.find((item) => item.id === identity?.campus_id)?.name,
+  }
 }

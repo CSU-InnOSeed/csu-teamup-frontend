@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { loginPath } from '../../shared/navigation'
 import { event, query } from '../../shared/api'
-import { useEntries, useResource, useSession } from '../../shared/hooks'
+import { useCampusNames, useEntries, useResource, useSession } from '../../shared/hooks'
 import { categoryOrder, type Category, type Me } from '../../shared/model'
 import { isDate, shanghaiDay, validStart } from '../following/filters'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
@@ -56,13 +56,26 @@ export default function Discover({
     (!requestedCampus || requestedCampus === identity.campus_id)
   const region: Region = schoolOnly ? (requestedCampus ? 'campus' : 'school')
     : requestedScope === 'all' || !cityId ? 'all' : 'city'
-  const cities = useEntries(active && identity && region === 'city' ? '/cities' : null)
-  const cityName = autoLocate ? locatedCity?.name : cities.data?.find((city) => city.id === cityId)?.name
+  const choosingRegion = panel === 'location'
+  const cities = useEntries(active && identity && (choosingRegion || region === 'city') ? '/cities' : null)
+  const { school, campus, loading: loadingCampus } = useCampusNames(active && (choosingRegion || schoolOnly) ? identity : undefined)
+  const regionNames = {
+    all: undefined,
+    city: identity ? cities.data?.find((city) => city.id === cityId)?.name : locatedCity?.name,
+    school,
+    campus,
+  }
+  function optionName(option: Region) {
+    if (option === 'all') return '全国'
+    const loading = option === 'city' ? cities.loading || locating : loadingCampus
+    const fallback = loading ? '加载中…' : identity ? '暂无名称' : '未定位'
+    return `${regionLabels[option]}（${regionNames[option] || fallback}）`
+  }
   const regionLabels = { all: '全国', city: identity ? '校区所在城市' : '本城市', school: '本校', campus: '本校区' }
   const regions: Region[] = identity ? ['all', 'city', 'school', 'campus'] : ['all', 'city']
   const locationLabel = waitingForProfile && requestedScope !== 'all' ? '核对中…'
     : locating ? '定位中…'
-    : region === 'city' && cityName ? cityName : regionLabels[region]
+    : regionNames[region] || regionLabels[region]
   const activeFilters = seeking ? [] : filterKeys.filter((key) => params.has(key))
   const filtered = Boolean(category || keyword || activeTag || activeFilters.length)
   const choices = categoryOrder.flatMap((code) =>
@@ -248,7 +261,7 @@ export default function Discover({
                 aria-pressed={option === region}
                 onClick={() => switchRegion(option)}
               >
-                {regionLabels[option]}
+                {optionName(option)}
                 {option === region && <Icon name="check" size={17} />}
               </button>
             ))}
