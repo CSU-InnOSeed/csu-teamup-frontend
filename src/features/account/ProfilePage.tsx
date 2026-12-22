@@ -114,7 +114,7 @@ function ProfileForm({ profile, reload }: { profile: Profile; reload: () => void
           ids={avatar}
           onChange={setAvatar}
           onPendingChange={(delta) => setUploads((count) => count + delta)}
-          label="头像（不超过 5 MB）"
+          label="头像（原图不超过 20 MB）"
           max={1}
         />
         <Field required label="昵称">

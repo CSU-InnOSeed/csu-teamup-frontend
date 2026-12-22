@@ -41,10 +41,10 @@ export function ImageUpload({
           throw new Error('还可以添加 ' + (max - ids.length) + ' 张图片，请重新选择。')
         }
         for (const file of files) {
-          const { id } = await upload(file, purpose, controller.signal)
+          const { id, prepared } = await upload(file, purpose, controller.signal)
           if (controller.signal.aborted) break
           uploaded.push(id)
-          setLocalFiles((previous) => new Map(previous).set(id, file))
+          setLocalFiles((previous) => new Map(previous).set(id, prepared))
           onChange([...uploaded])
         }
       } catch (error) {

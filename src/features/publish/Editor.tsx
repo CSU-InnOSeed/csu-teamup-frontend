@@ -323,7 +323,7 @@ export function Editor(props: EditorProps) {
               <div className="composer-media">
                 <small>{length(form.description)}/2000</small>
                 <ImageUpload
-                  label="活动图片（最多 3 张，每张 10 MB）"
+                  label="活动图片（最多 3 张，每张原图不超过 20 MB）"
                   ids={form.asset_ids}
                   purpose="RECRUITMENT"
                   onPendingChange={(delta) => setUploads((count) => count + delta)}

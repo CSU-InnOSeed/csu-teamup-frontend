@@ -1,4 +1,5 @@
 import { errorMessage } from './errorMessages'
+import { prepareImage } from './prepareImage'
 
 type Tokens = {
   access_token: string
@@ -229,13 +230,10 @@ export function event(type: string, reference_id = '0', channel?: string, elapse
 }
 
 export async function upload(file: File, purpose: string, signal?: AbortSignal) {
-  if (!['image/jpeg', 'image/png'].includes(file.type))
-    throw new Error('「' + file.name + '」格式不受支持，请转换为 JPG 或 PNG 后再上传。')
-  const limit = purpose === 'AVATAR' ? 5 : 10
-  const size = file.size / 1024 / 1024
-  if (size > limit)
-    throw new Error('「' + file.name + '」大小为 ' + Math.ceil(size * 100) / 100 + ' MB，请压缩至 ' + limit + ' MB 以内再上传。')
+  const prepared = await prepareImage(file, purpose, signal)
+  signal?.throwIfAborted()
   const body = new FormData()
-  body.append('file', file)
-  return student.getJson<{ id: string }>(query('/assets', { purpose }), { method: 'POST', body, signal })
+  body.append('file', prepared)
+  const { id } = await student.getJson<{ id: string }>(query('/assets', { purpose }), { method: 'POST', body, signal })
+  return { id, prepared }
 }

@@ -91,10 +91,8 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
               hint={me?.verification.verified ? '已通过' : badge}
               to="/me/verification"
             />
-            <MenuRow icon="edit" label="个人资料" hint="昵称、兴趣与技能" to="/me/profile" />
             <MenuRow icon="calendar" label="我的日程" hint="按场次确认、请假和导出" to="/me/calendar" />
             <MenuRow icon="users" label="组队名片" hint="可关联竞赛求组队帖" to="/me/card" />
-            <MenuRow icon="flag" label="组队邀请" hint="收到和发出的邀请" to="/me/invitations" />
             <MenuRow icon="star" label="我的收藏" hint="关注队伍与开放名额" to="/me/favorites" />
             <MenuRow icon="bell" label="我的订阅" hint="发现符合条件的新招募" to="/me/subscriptions" />
             <MenuRow icon="clipboard" label="招募模板" hint="管理常用招募内容" to="/me/templates" />

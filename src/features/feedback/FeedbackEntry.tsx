@@ -99,7 +99,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
             </small>
           </div>
           <ImageUpload
-            label="图片（最多 3 张，每张 10 MB）"
+            label="图片（最多 3 张，每张原图不超过 20 MB）"
             purpose="FEEDBACK"
             ids={images}
             onChange={setImages}

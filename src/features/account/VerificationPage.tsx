@@ -200,8 +200,9 @@ function VerificationForm({ onDone }: { onDone: () => void }) {
             ids={ids}
             onChange={setIds}
             onPendingChange={(delta) => setUploads((count) => count + delta)}
-            label="校园身份证明（1–3 张，每张不超过 10 MB）"
+            label="校园身份证明（1–3 张，每张原图不超过 20 MB）"
           />
+          <small className="muted">大图会自动缩放。提交前请点开预览，确认姓名、学号和学校名称清晰可读。</small>
           <label className="check-label">
             <input type="checkbox" required />
             我同意将以上信息用于校园身份人工审核
