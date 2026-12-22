@@ -1,5 +1,23 @@
 import { test, expect, button, checkView } from './fixture.mjs'
 
+test('招募必填文字各写一个字即可预览和发布', async ({ app }) => {
+  const page = await app.page(1, true)
+  await page.goto('/publish')
+  await button(page, '运动').click()
+  await page.getByLabel('招募标题').fill('球')
+  await page.getByLabel('活动说明').fill('约')
+  await button(page, '活动时间').click()
+  await button(page, '时间协商').click()
+  await page.getByLabel('时间说明').fill('晚')
+  await button(page, '确定').click()
+  await button(page, '活动地点').click()
+  await page.getByLabel('公共活动地点').fill('馆')
+  await button(page, '确定').click()
+  await button(page, '预览并发布').click()
+  await button(page, '确认发布').click()
+  await expect(page).toHaveURL(/recruitments\/\d+$/)
+})
+
 test('精简发布，关闭面板不修改内容，已有队友不占招募名额', async ({ app }) => {
   const page = await app.page(1, true)
   await page.setViewportSize({ width: 393, height: 852 })

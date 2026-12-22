@@ -402,11 +402,10 @@
 }
 .categories {
   position:relative;
-  gap:20px;
 }
 .categories button {
   min-height:40px;
-  flex:none;
+  flex:1 1 0;
   padding:0;
   white-space:nowrap;
   font-weight:450;
@@ -414,7 +413,7 @@
   color:var(--muted);
   display:inline-flex;
   align-items:center;
-  justify-content:flex-start;
+  justify-content:center;
 }
 .categories button[aria-pressed=true] {
   color:var(--ink);
@@ -575,8 +574,6 @@
 @media (min-width:720px) and (max-width:899px) {.discover-dropdown{width:580px}}
 @media (min-width:900px) {
   .discover-controls {row-gap:16px;}
-  .categories {gap:24px}
-  .categories button {flex:none; padding:0;}
   .discover-dropdown {position:absolute;top:100%;width:100%}
   .discover-chips {max-width:600px}
   .discover-filter-actions {justify-content:flex-end}

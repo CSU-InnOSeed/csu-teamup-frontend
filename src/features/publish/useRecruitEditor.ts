@@ -196,9 +196,11 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       problems.category = '请选择招募分类'
     if (form.seeking && (!form.extra.name?.trim() || !form.extra.role?.trim()))
       problems.extra = '请填写赛事名称和意向角色'
-    if (length(form.title) < 4 || length(form.title) > 40) problems.title = '标题须为 4–40 字'
-    if (length(form.description) < 10 || length(form.description) > 2000)
-      problems.description = '活动说明须为 10–2000 字'
+    if (!form.title.trim()) problems.title = '请填写标题'
+    else if (length(form.title) > 40) problems.title = '标题最多 40 字'
+    const descriptionLabel = form.seeking ? '个人经历与组队期望' : '活动说明'
+    if (!form.description.trim()) problems.description = '请填写' + descriptionLabel
+    else if (length(form.description) > 2000) problems.description = descriptionLabel + '最多 2000 字'
     const privateValues = form.contacts.flatMap((item) =>
       item.value?.trim() && item.value.trim().length >= 5 ? [item.value.trim().toLowerCase()] : [],
     )
@@ -248,13 +250,10 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
         problems.start_at = '请填写起止时间，结束须晚于开始'
       else if (end <= now) problems.end_at = '活动结束时间须晚于当前时间'
     }
-    if (
-      !['FIXED', 'WEEKLY'].includes(form.time_type) &&
-      length(form.time_note) < (form.time_type === 'FLEXIBLE' ? 10 : 1)
-    )
-      problems.time_note = '请填写时间说明，协商活动至少 10 字'
-    if (form.location_type === 'OFFLINE' && length(form.location) < 2)
-      problems.location = '请填写公共活动地点（至少 2 字）'
+    if (!['FIXED', 'WEEKLY'].includes(form.time_type) && !form.time_note.trim())
+      problems.time_note = form.seeking ? '请填写可投入时间' : '请填写时间说明'
+    if (form.location_type === 'OFFLINE' && !form.location.trim())
+      problems.location = '请填写公共活动地点'
     if (
       !Number.isInteger(form.capacity) ||
       !Number.isInteger(form.external_count) ||

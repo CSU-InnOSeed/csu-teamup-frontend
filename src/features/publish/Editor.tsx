@@ -94,7 +94,7 @@ export function Editor(props: EditorProps) {
               ? '例如：' + example.description
               : '介绍一下活动内容，想找什么样的小伙伴…'
             : key === 'time_note'
-              ? '至少 10 字'
+              ? '例如：周末'
               : undefined,
       maxLength,
       'aria-invalid': Boolean(errors[key]),

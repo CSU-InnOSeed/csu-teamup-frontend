@@ -118,7 +118,7 @@ const fieldHints: Record<string, string> = {
 function fieldHint(path: string) {
   if (Object.hasOwn(fieldHints, path)) return fieldHints[path]
   if (/^\/recruitments(\/\d+)?$/.test(path))
-    return '请核对招募标题（4–40 字）、活动说明（10–2000 字）、起止时间、队伍人数和联系入口。'
+    return '请核对招募标题（最多 40 字）、活动说明（最多 2000 字）、起止时间、队伍人数和联系入口。'
   if (/^\/recruitments\/\d+\/applications$/.test(path))
     return '申请留言不能为空，请输入 1–300 字，去掉首尾空格后再提交。'
   if (/^\/school-suggestions\/\d+\/resolve$/.test(path))
