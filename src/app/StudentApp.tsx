@@ -172,7 +172,7 @@ export function StudentApp() {
             </div>
             <div ref={page} className="student-content">
                 <Categories.Provider value={categories.data || []}>
-                    <Discover categories={categories} me={me.data} active={pathname === '/'} savedSearch={discovery.split('?')[1] || ''}/>
+                    <Discover categories={categories} profile={me} active={pathname === '/'} savedSearch={discovery.split('?')[1] || ''}/>
                     <Suspense fallback={<main className="page"><Skeleton /></main>}>
                         <Routes>
                             <Route index element={null}/>

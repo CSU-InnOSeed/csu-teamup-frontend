@@ -24,7 +24,6 @@ type FeedProps = {
   onTags: (tags: string[]) => void
   clearClock: () => void
   clear: () => void
-  showAll: () => void
 }
 
 export function DiscoverFeed({

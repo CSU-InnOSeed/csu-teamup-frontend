@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { query, student } from '../../shared/api'
 import { type Entry } from '../../shared/model'
 
@@ -8,30 +9,72 @@ type CityBoundary = {
   polygons: Point[][][]
 }
 
+export function useLocatedCity(enabled: boolean) {
+  const [city, setCity] = useState<Entry | null>()
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    let permission: PermissionStatus | undefined
+    function refresh() {
+      if (permission && permission.state !== 'granted') {
+        setCity(null)
+        return
+      }
+      void locateCity().then((result) => {
+        if (active && permission?.state !== 'denied') setCity(result ?? null)
+      })
+    }
+    refresh()
+    void navigator.permissions?.query({ name: 'geolocation' })
+      .then((status) => {
+        if (!active) return
+        permission = status
+        if (status.state === 'denied') setCity(null)
+        status.addEventListener('change', refresh)
+      })
+      .catch(() => {}) // 无法监听权限变化时仍使用浏览器定位结果。
+    return () => {
+      active = false
+      permission?.removeEventListener('change', refresh)
+    }
+  }, [enabled])
+  return city
+}
+
 let cityLookup: Promise<Entry | undefined> | undefined
 
-export function locateCity() {
-  cityLookup ??= resolveCity().catch(() => undefined)
+function locateCity() {
+  // 只合并并发请求，避免用户更改授权后仍使用上次的结果。
+  cityLookup ??= resolveCity().catch(() => undefined).finally(() => {
+    cityLookup = undefined
+  })
   return cityLookup
 }
 
 async function resolveCity() {
   if (!window.isSecureContext || !navigator.geolocation) return
-  // Vite 的 SPA 回退会为缺少的边界文件返回 HTML。没有边界时不请求定位权限。
+  const position = await new Promise<GeolocationPosition | undefined>((resolve) => {
+    // 浏览器的定位超时不包含等待用户处理授权提示的时间。
+    const timer = window.setTimeout(resolve, 8000)
+    const done = (value?: GeolocationPosition) => {
+      window.clearTimeout(timer)
+      resolve(value)
+    }
+    navigator.geolocation.getCurrentPosition(done, () => done(), {
+      enableHighAccuracy: false,
+      timeout: 8000,
+      maximumAge: 300000,
+    })
+  })
+  if (!position) return
+  const { longitude, latitude } = position.coords
+  // Vite 的 SPA 回退会为缺少的边界文件返回 HTML。
   const response = await fetch(import.meta.env.BASE_URL + 'city-boundaries.json', {
     signal: AbortSignal.timeout(5000),
   })
   if (!response.ok || response.headers.get('content-type')?.includes('text/html')) return
   const cities: CityBoundary[] = await response.json()
   if (!Array.isArray(cities) || !cities.length) return
-  const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: false,
-      timeout: 8000,
-      maximumAge: 300000,
-    })
-  })
-  const { longitude, latitude } = position.coords
   const boundary = cities.find(({ bounds: [west, south, east, north], polygons }) =>
     longitude >= west && longitude <= east && latitude >= south && latitude <= north &&
     polygons.some(([outer, ...holes]) =>
