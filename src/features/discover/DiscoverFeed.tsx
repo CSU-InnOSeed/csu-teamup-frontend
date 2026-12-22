@@ -187,7 +187,7 @@ export function DiscoverFeed({
         : filtered
           ? '暂时没有符合条件的招募'
           : scoped
-            ? (scope === 'school' ? '本校' : '该城市') + '暂时没有招募'
+            ? (scope === 'campus' ? '本校区' : scope === 'school' ? '本校' : '该城市') + '暂时没有招募'
             : me?.verification.verified
               ? '暂时没有可参与的招募'
               : '暂时没有公开招募'
