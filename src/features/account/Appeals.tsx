@@ -11,6 +11,11 @@ import { ChallengeFields } from './AuthFields'
 import { blankProof, type Channel, validProof } from './validation'
 
 type Appeal = { id: string; status: string; resolution?: string; message?: string }
+
+function appealStatusLabel(status: string) {
+  return status === 'OPEN' ? '待处理' : statusNames[status] || status
+}
+
 export function AccountAppeal() {
   const [channel, setChannel] = useState<Channel>('email')
   const [proof, setProof] = useState(blankProof)
@@ -83,7 +88,7 @@ export function AccountAppeal() {
         {result && (
           <Section title="申诉记录">
             <p>
-              编号 {result.id} · {statusNames[result.status] || result.status}
+              编号 {result.id} · {appealStatusLabel(result.status)}
             </p>
             {result.resolution && <p>{result.resolution}</p>}
           </Section>
@@ -136,7 +141,7 @@ export function Appeals() {
         {records.loading && <Skeleton count={1} />}
         {records.data && !records.data.length && <Empty title="暂无申诉记录" />}
         {records.data?.map((item) => (
-          <Section key={item.id} title={statusNames[item.status] || item.status}>
+          <Section key={item.id} title={appealStatusLabel(item.status)}>
             <p>{item.message}</p>
             {item.resolution && <p>{item.resolution}</p>}
           </Section>
