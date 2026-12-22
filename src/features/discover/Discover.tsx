@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { loginPath } from '../../shared/navigation'
 import { event, query } from '../../shared/api'
 import { useEntries, useResource, useSession } from '../../shared/hooks'
-import { categoryOrder, type Category, type Entry, type Me } from '../../shared/model'
+import { categoryOrder, type Category, type Me } from '../../shared/model'
 import { isDate, shanghaiDay, validStart } from '../following/filters'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Icon } from '../../shared/ui/Icon'
@@ -15,6 +15,8 @@ import { VerificationHelp } from './SearchResume'
 import { useLocatedCity } from './location'
 
 const Subscribe = lazy(() => import('../following/Subscribe'))
+type Region = 'all' | 'city' | 'school' | 'campus'
+
 export default function Discover({
   profile,
   categories,
@@ -40,44 +42,44 @@ export default function Discover({
   const activeTag = params.get('tag') || ''
   const signedIn = Boolean(useSession())
   const waitingForProfile = signedIn && !me
-  const nationwide = params.get('scope') === 'all'
-  const autoLocate = !nationwide && !waitingForProfile && !me?.verification.verified
-  const locatedCity = useLocatedCity(active && autoLocate)
+  const requestedScope = params.get('scope')
+  const autoLocate = requestedScope !== 'all' && !waitingForProfile && !me?.verification.verified
+  const { city: locatedCity, retry } = useLocatedCity(active && autoLocate)
   const locating = autoLocate && locatedCity === undefined
-  const cityId = nationwide ? undefined : autoLocate ? locatedCity?.id : identity?.city_id
-  const cities = useEntries(active && identity && cityId ? '/cities' : null)
-  const cityName = autoLocate ? locatedCity?.name : cities.data?.find((city) => city.id === cityId)?.name
-
-  // 本校订阅链接可以缩小范围，链接中的其他学校和城市不能覆盖自动匹配的地区。
+  const cityId = autoLocate ? locatedCity?.id : identity?.city_id
+  // 订阅链接中的学校、校区必须与当前认证身份一致。
   const requestedSchool = params.get('school_id')
+  const requestedCampus = params.get('campus_id')
   const schoolOnly =
-    params.get('scope') === 'school' && identity && (!requestedSchool || requestedSchool === identity.school_id)
-  const campusId = schoolOnly ? params.get('campus_id') : null
-  const campuses = useResource<Entry[]>(campusId ? '/schools/' + identity?.school_id + '/campuses' : null)
-  const campus = campuses.data?.find((item) => item.id === campusId)
-  const scope = schoolOnly ? 'school' : cityId ? 'city' : 'all'
-  const locationLabel = waitingForProfile && !nationwide ? '核对中…'
+    requestedScope === 'school' && identity &&
+    (!requestedSchool || requestedSchool === identity.school_id) &&
+    (!requestedCampus || requestedCampus === identity.campus_id)
+  const region: Region = schoolOnly ? (requestedCampus ? 'campus' : 'school')
+    : requestedScope === 'all' || !cityId ? 'all' : 'city'
+  const cities = useEntries(active && identity && region === 'city' ? '/cities' : null)
+  const cityName = autoLocate ? locatedCity?.name : cities.data?.find((city) => city.id === cityId)?.name
+  const regionLabels = { all: '全国', city: identity ? '校区所在城市' : '本城市', school: '本校', campus: '本校区' }
+  const regions: Region[] = identity ? ['all', 'city', 'school', 'campus'] : ['all', 'city']
+  const locationLabel = waitingForProfile && requestedScope !== 'all' ? '核对中…'
     : locating ? '定位中…'
-    : cityId ? cityName || '本市' : '全国'
+    : region === 'city' && cityName ? cityName : regionLabels[region]
   const activeFilters = seeking ? [] : filterKeys.filter((key) => params.has(key))
   const filtered = Boolean(category || keyword || activeTag || activeFilters.length)
   const choices = categoryOrder.flatMap((code) =>
     (categories.data || []).filter((item) => item.code === code && item.enabled),
   )
   const filters = {
-    scope,
-    school_id: scope === 'school' ? identity?.school_id : undefined,
-    campus_id: campus?.id,
-    city_id: cityId,
+    scope: region === 'campus' ? 'school' : region,
+    school_id: schoolOnly ? identity.school_id : undefined,
+    campus_id: region === 'campus' ? identity?.campus_id : undefined,
+    city_id: region === 'city' ? cityId : undefined,
     seeking: seeking ? 'true' : undefined,
     q: keyword,
     ...Object.fromEntries(activeFilters.map((key) => [key, params.get(key) || undefined])),
     category,
   }
   const feedPath = query('/recruitments', filters)
-  // 订阅接口只接受学校或城市其中一种范围。
-  const subscriptionPath = schoolOnly ? query('/recruitments', { ...filters, city_id: undefined }) : feedPath
-  const waitingForScope = waitingForProfile || locating || !!(campusId && !campus)
+  const waitingForScope = waitingForProfile || locating
   const timeValue = seeking ? '' : params.get('time') || ''
   const invalidStart = !seeking && !validStart(timeValue, params.get('start_after') || '', params.get('evening') === 'true')
   const expired = isDate(timeValue) && timeValue < shanghaiDay()
@@ -96,8 +98,15 @@ export default function Discover({
     setSearch(next, { replace: true })
   }
 
-  function switchRegion(all: boolean) {
-    update({ scope: all ? 'all' : '', campus_id: '', school_id: '', city_id: '' })
+  function switchRegion(next: Region) {
+    const school = next === 'school' || next === 'campus'
+    if (next === 'city' && !identity && !locating && region !== 'city') retry()
+    update({
+      scope: school ? 'school' : next,
+      school_id: school && identity ? identity.school_id : '',
+      campus_id: next === 'campus' && identity ? identity.campus_id : '',
+      city_id: '',
+    })
     setPanel(undefined)
     window.scrollTo(0, 0)
   }
@@ -114,6 +123,7 @@ export default function Discover({
           <button
             type="button"
             className="link-button school-picker"
+            disabled={waitingForProfile}
             aria-haspopup="dialog"
             aria-label={'浏览地区：' + locationLabel}
             onClick={() => setPanel('location')}
@@ -161,11 +171,6 @@ export default function Discover({
             update={update}
           />
         )}
-        {schoolOnly && (
-          <button className="link-button" onClick={() => switchRegion(false)}>
-            {campus?.name || '本校'} · 取消范围限制
-          </button>
-        )}
         <Failure error={categories.error} retry={categories.reload} />
       </div>
       <main className="page tab-page">
@@ -190,10 +195,6 @@ export default function Discover({
           </div>
         ) : waitingForProfile && profile.error ? (
           <Failure error={profile.error} retry={profile.reload} />
-        ) : campusId && campuses.error ? (
-          <Failure error={campuses.error} retry={campuses.reload} />
-        ) : campusId && campuses.data && !campus ? (
-          <p className="banner">该校区已不可用，请取消范围限制。</p>
         ) : waitingForScope ? (
           <Skeleton />
         ) : (
@@ -213,7 +214,7 @@ export default function Discover({
               navigate(loginPath('/?' + next))
             }}
             active={active}
-            scope={scope}
+            scope={region}
             filtered={filtered}
             keyword={keyword}
             tag={activeTag}
@@ -232,21 +233,28 @@ export default function Discover({
         )}
         {active && signedIn && me && !waitingForScope && !invalidStart && !expired && params.get('subscribe') === '1' && (
           <Suspense fallback={null}>
-            <Subscribe path={subscriptionPath} entry={entry} me={me} onClose={() => update({ subscribe: '' })} />
+            <Subscribe path={feedPath} entry={entry} me={me} onClose={() => update({ subscribe: '' })} />
           </Suspense>
         )}
       </main>
       {active && panel === 'location' && (
         <Modal title="浏览地区" onClose={() => setPanel(undefined)}>
           <div className="discover-option-list">
-            <button type="button" className="link-button" aria-pressed={!nationwide} onClick={() => switchRegion(false)}>
-              {identity ? '认证校区所在城市' : '自动定位'}
-              {!nationwide && <Icon name="check" size={17} />}
-            </button>
-            <button type="button" className="link-button" aria-pressed={nationwide} onClick={() => switchRegion(true)}>
-              全国
-              {nationwide && <Icon name="check" size={17} />}
-            </button>
+            {regions.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="link-button"
+                aria-pressed={option === region}
+                onClick={() => switchRegion(option)}
+              >
+                {regionLabels[option]}
+                {option === region && <Icon name="check" size={17} />}
+              </button>
+            ))}
+            {autoLocate && locatedCity === null && (
+              <small>未能定位到已开放的城市，当前显示全国招募。请确认定位权限后点「本城市」重试。</small>
+            )}
           </div>
         </Modal>
       )}

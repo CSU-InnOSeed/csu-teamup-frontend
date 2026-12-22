@@ -11,6 +11,11 @@ type CityBoundary = {
 
 export function useLocatedCity(enabled: boolean) {
   const [city, setCity] = useState<Entry | null>()
+  const [attempt, setAttempt] = useState(0)
+  function retry() {
+    setCity(undefined)
+    setAttempt((value) => value + 1)
+  }
   useEffect(() => {
     if (!enabled) return
     let active = true
@@ -37,8 +42,8 @@ export function useLocatedCity(enabled: boolean) {
       active = false
       permission?.removeEventListener('change', refresh)
     }
-  }, [enabled])
-  return city
+  }, [enabled, attempt])
+  return { city, retry }
 }
 
 let cityLookup: Promise<Entry | undefined> | undefined
