@@ -59,12 +59,13 @@ export function RecruitmentReview() {
                 key={asset}
                 api={admin}
                 path={base + '/assets/' + asset}
+                previewable
                 alt="招募图片"
                 className="asset-photo"
               />
             ))}
           </div>
-          <button className={'button ' + (hidden ? 'primary' : 'danger')} onClick={() => setChoosing(true)}>
+          <button className={'button ' + (hidden ? 'primary' : 'danger')} disabled={state.refreshing} onClick={() => setChoosing(true)}>
             {hidden ? '恢复招募' : '下架招募'}
           </button>
         </Section>

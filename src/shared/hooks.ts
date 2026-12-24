@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ApiError, admin, newKey, student, type Api } from './api'
-import { type Entry, type Me } from './model'
+import { ApiError, admin, type Api } from './api'
+import { type Entry } from './model'
 
 export function usePageTransition<T extends HTMLElement>(pathname: string) {
   const page = useRef<T>(null)
@@ -43,7 +43,7 @@ export function usePageTransition<T extends HTMLElement>(pathname: string) {
   return page
 }
 
-export function useSession(api: Api = student) {
+export function useSession(api: Api = admin) {
   return useSyncExternalStore(api.subscribe, api.get)
 }
 
@@ -60,15 +60,16 @@ async function readEntries(api: Api, path: string, signal: AbortSignal) {
   }
 }
 
-export function useEntries(path: string | null, api = student) {
+export function useEntries(path: string | null, api = admin) {
   return useResource(path, api, 0, readEntries)
 }
 
-export function useResource<T>(path: string | null, api: Api = student, poll = 0, loader?: Loader<T>) {
+export function useResource<T>(path: string | null, api: Api = admin, poll = 0, loader?: Loader<T>) {
   const active = Boolean(useSession(api))
   const [epoch, setEpoch] = useState(0)
   const [state, setState] = useState<{
     key: string
+    epoch: number
     data?: T
     error?: Error
     requestedAt?: number
@@ -89,13 +90,14 @@ export function useResource<T>(path: string | null, api: Api = student, poll = 0
         : api.getJson<T>(path, { signal: request.signal })
       void result
         .then((data) => {
-          if (!request.signal.aborted) setState({ key, data, requestedAt, receivedAt: performance.now() })
+          if (!request.signal.aborted) setState({ key, epoch, data, requestedAt, receivedAt: performance.now() })
         })
         .catch((error: Error) => {
           if (request.signal.aborted) return
           const denied = error instanceof ApiError && [401, 403, 404].includes(error.status)
           setState((previous) => ({
             key,
+            epoch,
             data: !denied && previous?.key === key ? previous.data : undefined,
             requestedAt: previous?.requestedAt,
             receivedAt: previous?.receivedAt,
@@ -125,6 +127,7 @@ export function useResource<T>(path: string | null, api: Api = student, poll = 0
     requestedAt: current?.requestedAt,
     receivedAt: current?.receivedAt,
     loading: Boolean(path && !current),
+    refreshing: Boolean(current && current.epoch !== epoch),
     reload,
   }
 }
@@ -151,31 +154,4 @@ export function useAction() {
   return { run, busy, error, clear }
 }
 
-export function useCommand(api: Api = student) {
-  const previous = useRef<{ signature: string; key: string } | null>(null)
-  return async function command<T>(path: string, body: unknown = {}, method = 'POST') {
-    const signature = JSON.stringify([path, method, body])
-    if (previous.current?.signature !== signature) previous.current = { signature, key: newKey() }
-    const key = previous.current.key
-    const result = await api.getJson<T>(path, { method, body, key })
-    if (previous.current?.key === key) previous.current = null
-    return result
-  }
-}
-
 export const useAdminSession = () => useSession(admin)
-
-export function useCampusLabel(me?: Me) {
-  const { school, campus } = useCampusNames(me?.verification.identity)
-  return [school, campus].filter(Boolean).join(' · ')
-}
-
-export function useCampusNames(identity?: Me['verification']['identity']) {
-  const schools = useEntries(identity ? '/schools' : null)
-  const campuses = useResource<Entry[]>(identity ? '/schools/' + identity.school_id + '/campuses' : null)
-  return {
-    loading: schools.loading || campuses.loading,
-    school: schools.data?.find((item) => item.id === identity?.school_id)?.name,
-    campus: campuses.data?.find((item) => item.id === identity?.campus_id)?.name,
-  }
-}

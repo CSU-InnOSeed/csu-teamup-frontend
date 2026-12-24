@@ -3,15 +3,20 @@ on:
   workflow_dispatch:
     inputs:
       backend_sha:
-        description: 对应后端的完整提交号，留空使用本次配对记录
+        description: 包含学生端的 csu-teamup 完整提交号
         type: string
-        required: false
+        required: true
 permissions:
   contents: read
 jobs:
   regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      TEAMUP_E2E_POSTGRES: postgresql://teamup_test:isolated_ci@127.0.0.1:5432/postgres?sslmode=disable
+      TEAMUP_E2E_REDIS: redis://127.0.0.1:6379/15
+      VITE_STUDENT_URL: http://127.0.0.1:25931
+      VITE_ADMIN_URL: http://127.0.0.1:25932
     services:
       postgres:
         image: postgres:18
@@ -43,7 +48,7 @@ jobs:
         env:
           SELECTED: ${{ inputs.backend_sha }}
         run: |
-          revision="${SELECTED:-$(cat tests/e2e/backend-revision)}"
+          revision="$SELECTED"
           [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
           echo "sha=$revision" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
@@ -67,15 +72,32 @@ jobs:
         run: |
           go test ./...
           go vet ./...
-      - name: 前端测试、检查与生产构建
+      - name: 学生和管理员 API 联调
+        working-directory: csu-teamup
+        run: |
+          config=$(mktemp)
+          trap 'rm -f -- "$config"' EXIT
+          printf 'postgres_dsn: "%s"\nredis_url: "%s"\n' "$TEAMUP_E2E_POSTGRES" "$TEAMUP_E2E_REDIS" > "$config"
+          go test ./internal/bootstrap -run '^TestStudentAndAdminJourney$' -count=1 -timeout 300s -args "-teamup.test-config=$config"
+      - name: 管理端检查与生产构建
         run: |
           npm ci
-          npm test
           npm run lint
           npm run build
           npx playwright install --with-deps chromium
+      - name: 管理端登录回归
+        run: npm test
+      - name: 学生端构建和单元测试
+        working-directory: csu-teamup/frontend
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium
       - name: 分模块独立验收与连续两轮回归
+        working-directory: csu-teamup/frontend
         env:
-          TEAMUP_E2E_POSTGRES: postgresql://teamup_test:isolated_ci@127.0.0.1:5432/postgres?sslmode=disable
-          TEAMUP_E2E_REDIS: redis://127.0.0.1:6379/15
+          TEAMUP_ADMIN_DIR: ${{ github.workspace }}/csu-teamup-frontend
+          TEAMUP_E2E_SPLIT: '1'
         run: npm run test:e2e:ci

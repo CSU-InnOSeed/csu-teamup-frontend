@@ -22,7 +22,7 @@ export function ReasonModal({
 }) {
   const action = useAction()
   return (
-    <Modal title={title} onClose={close}>
+    <Modal title={title} onClose={close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(e) => {

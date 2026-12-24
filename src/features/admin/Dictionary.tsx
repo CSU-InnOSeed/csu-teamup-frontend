@@ -31,8 +31,9 @@ export function Dictionary() {
       ? school
         ? '/schools/' + school + '/campuses'
         : null
-      : query('/' + kind, { offset, limit: 20, q: kind === 'schools' ? keyword : '' })
+      : query('/' + kind, { offset, limit: paginated ? 21 : 20, q: kind === 'schools' ? keyword : '' })
   const entries = useResource<DictionaryEntry[]>(path, admin)
+  const rows = paginated ? entries.data?.slice(0, 20) : entries.data
   return (
     <>
       <AdminTitle title="学校与分类">
@@ -101,9 +102,9 @@ export function Dictionary() {
         {entries.loading && <Skeleton count={1} />}
         {path && entries.data?.length === 0 && <Empty title="暂无字典记录" />}
         {kind === 'campuses' && !school && <Empty title="请选择学校查看校区" />}
-        {!!entries.data?.length && (
+        {!!rows?.length && (
           <Table headings={['名称', ...(kind === 'campuses' ? ['归属城市'] : []), '状态', '操作']}>
-            {entries.data.map((entry) => (
+            {rows.map((entry) => (
               <tr key={entry.id || entry.code}>
                 <td>{entry.name}</td>
                 {kind === 'campuses' && (
@@ -119,7 +120,7 @@ export function Dictionary() {
             ))}
           </Table>
         )}
-        {paginated && <Pager offset={offset} count={entries.data?.length || 0} setOffset={setOffset} />}
+        {paginated && <Pager offset={offset} hasNext={(entries.data?.length || 0) > 20} setOffset={setOffset} />}
       </Section>
       {edit && (
         <EditDictionary
@@ -166,7 +167,7 @@ function EditDictionary({
   const action = useAction()
   const key = entry.id || entry.code
   return (
-    <Modal title={(key ? '编辑' : '新增') + dictionaries[kind]} onClose={close}>
+    <Modal title={(key ? '编辑' : '新增') + dictionaries[kind]} onClose={close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(e) => {

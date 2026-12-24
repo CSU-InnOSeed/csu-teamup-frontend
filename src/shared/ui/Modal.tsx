@@ -6,14 +6,14 @@ export function Modal({
   onClose,
   children,
   className,
-  onBackdropClick,
+  dismissOnBackdrop = false,
   closeDisabled = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   className?: string
-  onBackdropClick?: () => void
+  dismissOnBackdrop?: boolean
   closeDisabled?: boolean
 }) {
   const [closing, setClosing] = useState(false)
@@ -54,7 +54,7 @@ export function Modal({
       ref={dialog}
       aria-label={title}
       onClick={(event) => {
-        if (!onBackdropClick || event.target !== event.currentTarget) return
+        if (!dismissOnBackdrop || event.target !== event.currentTarget) return
         const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect()
         if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) {
           requestClose()

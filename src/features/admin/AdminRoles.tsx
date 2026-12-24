@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
@@ -10,7 +11,7 @@ import { AdminTitle, Table } from './components'
 export function CreateAdmin({ close, done }: { close: () => void; done: () => void }) {
   const action = useAction()
   return (
-    <Modal title="新增管理员" onClose={close}>
+    <Modal title="新增管理员" onClose={close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(e) => {
@@ -46,6 +47,8 @@ export function CreateAdmin({ close, done }: { close: () => void; done: () => vo
 
 export function AdminRoles() {
   const location = useLocation()
+  const [change, setChange] = useState<{ role: string; revoke: boolean }>()
+  const [notice, setNotice] = useState('')
   const { id } = useParams()
   const base = '/admins/' + id + '/roles'
   const source = useResource<{ assigned: { role: string }[] | null; definitions: Record<string, string[]> }>(
@@ -61,7 +64,7 @@ export function AdminRoles() {
         </Link>
       </AdminTitle>
       <Failure error={source.error} retry={source.reload} />
-      <Failure error={action.error} />
+      {notice && <p className="banner" role="status">{notice}</p>}
       {source.loading && <Skeleton count={1} />}
       {source.data && (
         <Section>
@@ -75,13 +78,11 @@ export function AdminRoles() {
                   <td>
                     <button
                       className={'button ' + (assigned ? 'danger' : '')}
-                      disabled={action.busy}
+                      disabled={action.busy || source.refreshing || !!source.error}
                       onClick={() => {
-                        if (window.confirm((assigned ? '撤销 ' : '授予 ') + role + ' 角色？'))
-                          void action.run(async () => {
-                            await admin.getJson(base + '/' + role, { method: assigned ? 'DELETE' : 'PUT' })
-                            source.reload()
-                          })
+                        action.clear()
+                        setNotice('')
+                        setChange({ role, revoke: Boolean(assigned) })
                       }}
                     >
                       {assigned ? '撤销角色' : '授予角色'}
@@ -92,6 +93,26 @@ export function AdminRoles() {
             })}
           </Table>
         </Section>
+      )}
+      {change && (
+        <Modal title={change.revoke ? '撤销角色' : '授予角色'} onClose={() => setChange(undefined)} closeDisabled={action.busy}>
+          <div className="form-grid">
+            <p>确认{change.revoke ? '撤销' : '授予'}管理员 {id} 的 {change.role} 角色？</p>
+            <Failure error={action.error} />
+            <button
+              className={'button ' + (change.revoke ? 'danger' : 'primary')}
+              disabled={action.busy}
+              onClick={() => void action.run(async () => {
+                await admin.getJson(base + '/' + change.role, { method: change.revoke ? 'DELETE' : 'PUT' })
+                setNotice('已' + (change.revoke ? '撤销' : '授予') + change.role + ' 角色')
+                setChange(undefined)
+                source.reload()
+              })}
+            >
+              {action.busy ? '提交中…' : change.revoke ? '确认撤销' : '确认授予'}
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   )
