@@ -69,6 +69,7 @@ export function useResource<T>(path: string | null, api: Api = admin, poll = 0, 
   const [epoch, setEpoch] = useState(0)
   const [state, setState] = useState<{
     key: string
+    epoch: number
     data?: T
     error?: Error
     requestedAt?: number
@@ -89,13 +90,14 @@ export function useResource<T>(path: string | null, api: Api = admin, poll = 0, 
         : api.getJson<T>(path, { signal: request.signal })
       void result
         .then((data) => {
-          if (!request.signal.aborted) setState({ key, data, requestedAt, receivedAt: performance.now() })
+          if (!request.signal.aborted) setState({ key, epoch, data, requestedAt, receivedAt: performance.now() })
         })
         .catch((error: Error) => {
           if (request.signal.aborted) return
           const denied = error instanceof ApiError && [401, 403, 404].includes(error.status)
           setState((previous) => ({
             key,
+            epoch,
             data: !denied && previous?.key === key ? previous.data : undefined,
             requestedAt: previous?.requestedAt,
             receivedAt: previous?.receivedAt,
@@ -125,6 +127,7 @@ export function useResource<T>(path: string | null, api: Api = admin, poll = 0, 
     requestedAt: current?.requestedAt,
     receivedAt: current?.receivedAt,
     loading: Boolean(path && !current),
+    refreshing: Boolean(current && current.epoch !== epoch),
     reload,
   }
 }

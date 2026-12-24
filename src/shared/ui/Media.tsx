@@ -64,7 +64,7 @@ export function SecureImage({
         {image}
       </button>
       {preview && (
-        <Modal title="图片预览" className="image-preview-dialog" onClose={() => setPreview(false)}>
+        <Modal dismissOnBackdrop title="图片预览" className="image-preview-dialog" onClose={() => setPreview(false)}>
           <img src={result.url} alt={alt} />
         </Modal>
       )}

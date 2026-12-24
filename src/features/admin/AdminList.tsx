@@ -34,18 +34,26 @@ export function AdminList({ kind }: { kind: ListKind }) {
     : config.defaultStatus || ''
   const pageStart = Number(search.get('offset'))
   const offset = Number.isSafeInteger(pageStart) && pageStart > 0 && pageStart % 20 === 0 ? pageStart : 0
-  const [audit, setAudit] = useState<Record<string, string>>({})
-  const params = kind === 'recruitments'
-    ? Object.fromEntries(['category', 'school_id', 'city_id'].filter((key) => search.get(key)).map((key) => [key, search.get(key)!]))
-    : audit
-  function setOffset(value: number, nextStatus = status, fields = params) {
-    setSearch({
-      ...(kind === 'recruitments' ? fields : {}),
-      ...(nextStatus || config.defaultStatus ? { status: nextStatus } : {}),
-      ...(value ? { offset: String(value) } : {}),
-    }, { replace: true })
+  const myAudit = search.get('scope') !== 'all'
+  const keys = kind === 'recruitments'
+    ? ['category', 'school_id', 'city_id']
+    : kind === 'audit' ? ['object_id', 'action', ...(myAudit ? [] : ['actor_id'])] : []
+  const params = Object.fromEntries(keys.filter(key => search.get(key)).map(key => [key, search.get(key)!]))
+  function readFilters(form: HTMLFormElement) {
+    const data = new FormData(form)
+    return Object.fromEntries(keys.map(key => [key, String(data.get(key) ?? params[key] ?? '').trim()]))
   }
-  const [myAudit, setMyAudit] = useState(true)
+  function setOffset(value: number, nextStatus = status, fields = params, mine = myAudit) {
+    const next = new URLSearchParams()
+    if (kind === 'audit' && !mine) next.set('scope', 'all')
+    for (const [key, field] of Object.entries(fields)) {
+      if (field) next.set(key, field)
+    }
+    if (nextStatus || config.defaultStatus) next.set('status', nextStatus)
+    if (value) next.set('offset', String(value))
+    if (next.toString() === search.toString()) state.reload()
+    else setSearch(next, { replace: true })
+  }
   const [choice, setChoice] = useState<RowAction>()
   const [suggestion, setSuggestion] = useState<ListRow>()
   const [notice, setNotice] = useState('')
@@ -54,7 +62,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const schools = useEntries(kind === 'recruitments' ? '/schools' : null, admin)
   const path = kind === 'jobs' ? '/jobs/assets' : kind === 'audit' && myAudit ? '/audit/mine' : '/' + kind
   const state = useResource<(ListRow | { recruitment: ListRow })[]>(
-    query(path, { status, offset, limit: 21, ...params, actor_id: myAudit ? undefined : params.actor_id }),
+    query(path, { status, offset, limit: 21, ...params }),
     admin,
     kind === 'feedback' ? 30000 : 0,
   )
@@ -116,14 +124,11 @@ export function AdminList({ kind }: { kind: ListKind }) {
       <Section>
         <form
           className="admin-filter"
-          key={kind + myAudit}
+          key={search.toString()}
           onSubmit={(event) => {
             event.preventDefault()
-            const fields = Object.fromEntries(
-              Array.from(new FormData(event.currentTarget), ([key, value]) => [key, String(value).trim()]),
-            )
-            if (kind === 'audit') setAudit(fields)
-            setOffset(0, status, fields)
+            setNotice('')
+            setOffset(0, status, readFilters(event.currentTarget))
           }}
         >
           {config.statuses && (
@@ -132,7 +137,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                 value={status}
                 onChange={(e) => {
                   setNotice('')
-                  setOffset(0, e.target.value)
+                  setOffset(0, e.target.value, readFilters(e.currentTarget.form!))
                 }}
               >
                 {Object.entries(config.statuses).map(([value, label]) => (
@@ -156,7 +161,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                 </select>
               </Field>
               <Field label="学校">
-                <select key={String(schools.loading)} name="school_id" defaultValue={params.school_id}>
+                <select key={String(schools.loading)} disabled={schools.loading || !!schools.error} name="school_id" defaultValue={params.school_id}>
                   <option value="">全部学校</option>
                   {schools.data?.map((school) => (
                     <option key={school.id} value={school.id}>
@@ -166,7 +171,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                 </select>
               </Field>
               <Field label="城市">
-                <select key={String(cities.loading)} name="city_id" defaultValue={params.city_id}>
+                <select key={String(cities.loading)} disabled={cities.loading || !!cities.error} name="city_id" defaultValue={params.city_id}>
                   <option value="">全部城市</option>
                   {cities.data?.map((city) => (
                     <option key={city.id} value={city.id}>
@@ -175,7 +180,9 @@ export function AdminList({ kind }: { kind: ListKind }) {
                   ))}
                 </select>
               </Field>
-              <button className="button">查询</button>
+              <button className="button" disabled={state.loading || state.refreshing}>
+                {state.loading || state.refreshing ? '查询中…' : '查询'}
+              </button>
             </>
           )}
           {kind === 'audit' && (
@@ -184,9 +191,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                 <select
                   value={myAudit ? 'mine' : 'all'}
                   onChange={(e) => {
-                    setMyAudit(e.target.value === 'mine')
-                    setOffset(0)
-                    setAudit({})
+                    setOffset(0, '', {}, e.target.value === 'mine')
                   }}
                 >
                   <option value="mine">本人操作</option>
@@ -195,24 +200,38 @@ export function AdminList({ kind }: { kind: ListKind }) {
               </Field>
               {!myAudit && (
                 <Field label="操作人编号">
-                  <input name="actor_id" inputMode="numeric" pattern="[0-9]*" />
+                  <input defaultValue={params.actor_id} name="actor_id" inputMode="numeric" pattern="[0-9]*" />
                 </Field>
               )}
               <Field label="对象编号">
-                <input name="object_id" inputMode="numeric" pattern="[0-9]*" />
+                <input defaultValue={params.object_id} name="object_id" inputMode="numeric" pattern="[0-9]*" />
               </Field>
               <Field label="动作">
-                <input name="action" />
+                <input defaultValue={params.action} name="action" />
               </Field>
-              <button className="button">查询</button>
+              <button className="button" disabled={state.loading || state.refreshing}>
+                {state.loading || state.refreshing ? '查询中…' : '查询'}
+              </button>
             </>
           )}
-          {!['audit', 'recruitments'].includes(kind) && (
-            <button type="button" className="button" onClick={state.reload}>
-              刷新
+          {keys.length > 0 && (
+            <button type="button" className="button" onClick={(event) => {
+              event.currentTarget.form?.reset()
+              setNotice('')
+              setOffset(0, '', {})
+            }}>
+              重置筛选
+            </button>
+          )}
+          {!keys.length && (
+            <button type="button" className="button" disabled={state.loading || state.refreshing} onClick={state.reload}>
+              {state.loading || state.refreshing ? '刷新中…' : '刷新'}
             </button>
           )}
         </form>
+        {kind === 'recruitments' && (
+          <Failure error={schools.error || cities.error} retry={() => { schools.reload(); cities.reload() }} />
+        )}
         {notice && (
           <p className="banner" role="status">
             {notice}
@@ -245,6 +264,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                       {kind === 'school-suggestions' && row.status === 'OPEN' && (
                         <button
                           className="link-button accent"
+                          disabled={state.refreshing}
                           onClick={() => {
                             setNotice('')
                             setSuggestion(row)
@@ -260,6 +280,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                       )}
                       {actions(row).map((item) => (
                         <button
+                          disabled={state.refreshing}
                           key={item.path + item.label}
                           className="link-button accent"
                           onClick={() => {
@@ -283,7 +304,6 @@ export function AdminList({ kind }: { kind: ListKind }) {
         )}
         <Pager
           offset={offset}
-          count={rows.length}
           hasNext={(state.data?.length || 0) > 20}
           setOffset={(value) => {
             setNotice('')
@@ -317,7 +337,10 @@ export function AdminList({ kind }: { kind: ListKind }) {
             })
             setNotice(choice.target + ' 已完成' + choice.label)
             setChoice(undefined)
-            state.reload()
+            const leavesFilter = (kind === 'appeals' && status === 'OPEN') ||
+              (kind === 'users' && status && /\/(disable|restore|complete-deletion)$/.test(choice.path))
+            if (leavesFilter && rows.length === 1 && offset) setOffset(offset - 20)
+            else state.reload()
           }}
         />
       )}

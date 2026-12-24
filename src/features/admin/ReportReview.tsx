@@ -70,6 +70,7 @@ export function ReportReview() {
                 key={asset}
                 api={admin}
                 path={base + '/assets/' + asset}
+                previewable
                 alt="举报证据"
                 className="asset-photo"
               />
@@ -78,14 +79,14 @@ export function ReportReview() {
           {open && (
             <div className="inline wrap">
               {item.status === 'OPEN' && (
-                <button className="button" onClick={() => choose('IN_REVIEW')}>
+                <button className="button" disabled={state.refreshing} onClick={() => choose('IN_REVIEW')}>
                   开始处理
                 </button>
               )}
-              <button className="button primary" onClick={() => choose('RESOLVED')}>
+              <button className="button primary" disabled={state.refreshing} onClick={() => choose('RESOLVED')}>
                 结案
               </button>
-              <button className="button danger" onClick={() => choose('DISMISSED')}>
+              <button className="button danger" disabled={state.refreshing} onClick={() => choose('DISMISSED')}>
                 标记不成立
               </button>
               {item.object_type === 'CONTACT' && (
@@ -124,6 +125,7 @@ export function ReportReview() {
           title={
             status === 'IN_REVIEW' ? '开始处理工单' : status === 'RESOLVED' ? '确认结案' : '确认举报不成立'
           }
+          closeDisabled={action.busy}
           onClose={() => setStatus(undefined)}
         >
           <form
@@ -149,7 +151,7 @@ export function ReportReview() {
             )}
             <Failure error={action.error} />
             <button className="button primary" disabled={action.busy}>
-              确认提交
+              {action.busy ? '提交中…' : '确认提交'}
             </button>
           </form>
         </Modal>

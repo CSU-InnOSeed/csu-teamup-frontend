@@ -36,11 +36,17 @@ export function VerificationReview() {
   const action = useAction()
   const [decision, setDecision] = useState<'approve' | 'reject' | 'revoke'>()
   const data = source.data
+  function choose(value: NonNullable<typeof decision>) {
+    action.clear()
+    setDecision(value)
+  }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     const until = String(form.get('valid_until') || '')
     void action.run(async () => {
+      const reason = String(form.get('reason') || '').trim()
+      if (decision !== 'approve' && !reason) throw new Error('请填写处理说明，不能只输入空格。')
       await admin.getJson(
         decision === 'revoke'
           ? '/users/' + data?.verification.user_id + '/revoke-verification'
@@ -49,7 +55,7 @@ export function VerificationReview() {
           method: 'POST',
           body: {
             version: data?.verification.version,
-            reason: String(form.get('reason') || '').trim(),
+            reason,
             valid_until: until ? new Date(until + 'T23:59:59+08:00').toISOString() : undefined,
           },
         },
@@ -91,16 +97,16 @@ export function VerificationReview() {
           <div className="inline wrap">
             {data.verification.status === 'PENDING' && (
               <>
-                <button className="button primary" onClick={() => setDecision('approve')}>
+                <button className="button primary" disabled={source.refreshing} onClick={() => choose('approve')}>
                   通过审核
                 </button>
-                <button className="button danger" onClick={() => setDecision('reject')}>
+                <button className="button danger" disabled={source.refreshing} onClick={() => choose('reject')}>
                   退回材料
                 </button>
               </>
             )}
             {data.verification.status === 'APPROVED' && (
-              <button className="button danger" onClick={() => setDecision('revoke')}>
+              <button className="button danger" disabled={source.refreshing} onClick={() => choose('revoke')}>
                 撤销用户认证
               </button>
             )}
@@ -126,12 +132,14 @@ export function VerificationReview() {
           title={
             decision === 'approve' ? '确认通过审核' : decision === 'reject' ? '退回认证材料' : '撤销用户认证'
           }
+          closeDisabled={action.busy}
           onClose={() => setDecision(undefined)}
         >
           <form className="form-grid" onSubmit={submit}>
+            <p>申请单 {id} · {data?.applicant_nickname || data?.document.name}</p>
             {decision === 'approve' && (
               <Field label="有效期至（选填）">
-                <input type="date" name="valid_until" />
+                <input type="date" name="valid_until" min={new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())} />
               </Field>
             )}
             <Field label="处理说明" required={decision !== 'approve'}>
@@ -139,7 +147,7 @@ export function VerificationReview() {
             </Field>
             <Failure error={action.error} />
             <button className="button primary" disabled={action.busy}>
-              确认提交
+              {action.busy ? '提交中…' : '确认提交'}
             </button>
           </form>
         </Modal>

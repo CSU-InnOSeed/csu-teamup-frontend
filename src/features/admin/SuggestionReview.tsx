@@ -19,7 +19,7 @@ export function SuggestionReview({
   const action = useAction()
   const add = mode === 'mapping'
   return (
-    <Modal title="处理学校补录" onClose={close}>
+    <Modal title="处理学校补录" onClose={close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(event) => {

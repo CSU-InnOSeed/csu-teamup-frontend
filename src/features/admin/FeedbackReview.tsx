@@ -42,7 +42,7 @@ export function FeedbackReview() {
                   <textarea rows={4} maxLength={500} disabled={action.busy} required value={reply}
                     placeholder="说明处理结果或给出建议，最多 500 字" onChange={(e) => setReply(e.target.value)} />
                 </Field>
-                <Failure error={action.error} retry={state.reload} />
+                <Failure error={action.error} />
                 <button className="button primary" disabled={action.busy || !reply.trim()}>
                   {action.busy ? '发送中…' : '回复并标记已处理'}
                 </button>
