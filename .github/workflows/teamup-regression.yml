@@ -11,7 +11,12 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      TEAMUP_E2E_POSTGRES: postgresql://teamup_test:isolated_ci@127.0.0.1:5432/postgres?sslmode=disable
+      TEAMUP_E2E_REDIS: redis://127.0.0.1:6379/15
+      VITE_STUDENT_URL: http://127.0.0.1:25931
+      VITE_ADMIN_URL: http://127.0.0.1:25932
     services:
       postgres:
         image: postgres:18
@@ -67,7 +72,14 @@ jobs:
         run: |
           go test ./...
           go vet ./...
-      - name: 前端测试、检查与生产构建
+      - name: 学生和管理员 API 联调
+        working-directory: csu-teamup
+        run: |
+          config=$(mktemp)
+          trap 'rm -f -- "$config"' EXIT
+          printf 'postgres_dsn: "%s"\nredis_url: "%s"\n' "$TEAMUP_E2E_POSTGRES" "$TEAMUP_E2E_REDIS" > "$config"
+          go test ./internal/bootstrap -run '^TestStudentAndAdminJourney$' -count=1 -timeout 300s -args "-teamup.test-config=$config"
+      - name: 管理端检查与生产构建
         run: |
           npm ci
           npm run lint
@@ -87,6 +99,5 @@ jobs:
         working-directory: csu-teamup/frontend
         env:
           TEAMUP_ADMIN_DIR: ${{ github.workspace }}/csu-teamup-frontend
-          TEAMUP_E2E_POSTGRES: postgresql://teamup_test:isolated_ci@127.0.0.1:5432/postgres?sslmode=disable
-          TEAMUP_E2E_REDIS: redis://127.0.0.1:6379/15
+          TEAMUP_E2E_SPLIT: '1'
         run: npm run test:e2e:ci

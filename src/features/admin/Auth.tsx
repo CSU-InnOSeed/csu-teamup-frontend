@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction } from '../../shared/hooks'
 import { BrandMark } from '../../shared/ui/BrandMark'
@@ -6,8 +6,9 @@ import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 
+const studentURL = import.meta.env.VITE_STUDENT_URL || (import.meta.env.DEV ? 'http://localhost:5173/' : '/')
+
 export function AdminLogin() {
-  const navigate = useNavigate()
   const action = useAction()
   return (
     <main className="admin-auth">
@@ -19,8 +20,8 @@ export function AdminLogin() {
             event.preventDefault()
             const data = Object.fromEntries(new FormData(event.currentTarget))
             void action.run(async () => {
+              // 登录表单显示在原管理路由上。会话更新后直接渲染该路由，保留申请编号和查询条件。
               await admin.login('/auth/login', data)
-              navigate('/admin', { replace: true })
             })
           }}
         >
@@ -34,9 +35,9 @@ export function AdminLogin() {
           <button className="button primary" disabled={action.busy}>
             登录后台
           </button>
-          <Link className="link-button" to="/">
+          <a className="link-button" href={studentURL}>
             返回学生端
-          </Link>
+          </a>
         </form>
       </Section>
     </main>
@@ -63,7 +64,7 @@ export function AdminPassword({ first }: { first?: boolean }) {
               body: { current_password, new_password },
             })
             admin.set(null)
-            navigate('/admin', { replace: true })
+            if (!first) void navigate('/admin/', { replace: true })
           })
         }}
       >
