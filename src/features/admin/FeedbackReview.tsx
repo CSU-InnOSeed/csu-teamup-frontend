@@ -26,7 +26,7 @@ export function FeedbackReview() {
       {sent && <p className="banner" role="status">回复已发送，用户将收到站内消息。</p>}
       {state.data && !state.error && (
         <>
-          <FeedbackContent item={state.data} review />
+          <FeedbackContent item={state.data} />
           {state.data.status === 'OPEN' && !sent && (
             <Section>
               <form className="form-grid" onSubmit={(e) => {

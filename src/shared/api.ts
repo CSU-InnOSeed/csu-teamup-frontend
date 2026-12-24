@@ -1,5 +1,4 @@
 import { errorMessage } from './errorMessages'
-import { prepareImage } from './prepareImage'
 
 type Tokens = {
   access_token: string
@@ -14,8 +13,8 @@ export class ApiError extends Error {
   retryAfter: number
   requestId?: string
 
-  constructor(status: number, code: string, retryAfter = 0, requestId?: string, path = '', admin = false) {
-    super(errorMessage(status, code, path.split('?')[0], admin, retryAfter))
+  constructor(status: number, code: string, retryAfter = 0, requestId?: string, path = '') {
+    super(errorMessage(status, code, path.split('?')[0], retryAfter))
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
@@ -63,8 +62,7 @@ function createApi(namespace: string, storageKey: string) {
 
   channel?.addEventListener('message', ({ data }) => {
     if (data === 'logout') update(null)
-    const adminPage = /^\/admin(?:\/|$)/i.test(window.location.pathname)
-    if (data === 'login' && adminPage === namespace.startsWith('/admin/')) window.location.reload()
+    if (data === 'login') window.location.reload()
   })
 
   async function readSession(response: Response): Promise<Tokens> {
@@ -75,8 +73,7 @@ function createApi(namespace: string, storageKey: string) {
 
   async function send(path: string, options: Options, token?: string) {
     const headers = new Headers()
-    const sessionRequest = path.startsWith('/auth/') ||
-      ['/me/email-change', '/me/phone-change', '/me/deletion-request'].includes(path)
+    const sessionRequest = path.startsWith('/auth/')
     if (sessionRequest) headers.set('X-Session-Mode', 'cookie')
     if (token) headers.set('Authorization', 'Bearer ' + token)
     if (options.key) headers.set('Idempotency-Key', options.key)
@@ -111,7 +108,6 @@ function createApi(namespace: string, storageKey: string) {
       Number(response.headers.get('Retry-After')) || 0,
       typeof result?.request_id === 'string' ? result.request_id : response.headers.get('X-Request-ID') || undefined,
       path,
-      namespace.startsWith('/admin/'),
     )
     error.preview = result?.preview
     throw error
@@ -188,17 +184,11 @@ function createApi(namespace: string, storageKey: string) {
       channel?.postMessage('login')
       return next
     },
-    async logoutOthers() {
-      const next = await readSession(await response('/auth/logout-others', { method: 'POST' }))
-      set(next)
-      channel?.postMessage('login')
-    },
   }
 }
 
-export const student = createApi('/api/v1', 'teamup.student')
 export const admin = createApi('/admin/api/v1', 'teamup.admin')
-export type Api = typeof student
+export type Api = typeof admin
 
 export function query(path: string, params: Record<string, string | number | undefined>) {
   const search = new URLSearchParams()
@@ -206,34 +196,4 @@ export function query(path: string, params: Record<string, string | number | und
     if (value !== undefined && value !== '') search.set(key, String(value))
   })
   return search.size ? path + '?' + search : path
-}
-
-export function newKey() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
-}
-
-export function event(type: string, reference_id = '0', channel?: string, elapsed_seconds?: number) {
-  void student
-    .getJson('/events/batch', {
-      method: 'POST',
-      // A link can leave this document before the observation reaches the server.
-      // Keep only this small event alive, never uploads or business commands.
-      keepalive: true,
-      body: { events: [{ id: newKey(), type, reference_id, channel, elapsed_seconds }] },
-    })
-    .catch(() => {})
-}
-
-export async function upload(file: File, purpose: string, signal?: AbortSignal) {
-  const prepared = await prepareImage(file, purpose, signal)
-  signal?.throwIfAborted()
-  const body = new FormData()
-  body.append('file', prepared)
-  const { id } = await student.getJson<{ id: string }>(query('/assets', { purpose }), { method: 'POST', body, signal })
-  return { id, prepared }
 }

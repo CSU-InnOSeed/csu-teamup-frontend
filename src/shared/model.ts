@@ -1,6 +1,5 @@
 export type Entry = { id: string; name: string; city_id?: string; school_id?: string; enabled?: boolean }
 export type Category = { code: string; name: string; enabled: boolean }
-export const categoryOrder = ['COMPETITION', 'SPORT', 'GAME', 'STUDY', 'OTHER']
 export const categoryNames: Record<string, string> = {
   COMPETITION: '竞赛',
   SPORT: '运动',
@@ -8,14 +7,6 @@ export const categoryNames: Record<string, string> = {
   STUDY: '学习',
   OTHER: '其他',
 }
-export const categoryIcons: Record<string, string> = {
-  COMPETITION: 'trophy',
-  SPORT: 'ball',
-  GAME: 'game',
-  STUDY: 'book',
-  OTHER: 'grid',
-}
-
 export const extraLabels: Record<string, Record<string, string>> = {
   COMPETITION: { name: '赛事名称', role: '角色', skills: '技能', goal: '参赛目标', commitment: '投入时间' },
   SPORT: { sport: '运动项目', level: '水平', equipment: '装备' },
@@ -56,6 +47,13 @@ export const statusNames: Record<string, string> = {
   RESOLVED: '已处理',
   DISMISSED: '不成立',
 }
+export const verificationStatusNames: Record<string, string> = {
+  PENDING: '待审核',
+  APPROVED: '已通过',
+  REJECTED: '已退回',
+  WITHDRAWN: '已撤回',
+  REVOKED: '已撤销',
+}
 export const visibilityNames: Record<string, string> = {
   SCHOOL: '本校可见',
   CITY: '本市可见',
@@ -70,51 +68,6 @@ export const contactNames: Record<string, string> = {
   QQ_QR: 'QQ 二维码',
 }
 
-export type Profile = {
-  id: string
-  username?: string
-  pending_username?: string
-  username_rejected?: boolean
-  nickname_next_at?: string
-  nickname: string
-  avatar_id?: string
-  bio?: string
-  interests?: string[] | null
-  skills?: string[] | null
-  school?: string
-  school_id?: string
-  campus_id?: string
-  verified?: boolean
-  email?: string
-  phone?: string
-}
-export type VerificationRequest = {
-  id: string
-  school_id: string
-  campus_id: string
-  status: string
-  version: number
-  reason?: string
-  created_at: string
-  review_by?: string
-}
-export type Verification = {
-  status: string
-  verified: boolean
-  requests: VerificationRequest[] | null
-  identity?: { school_id: string; campus_id: string; city_id: string; valid_until: string }
-}
-export type Me = {
-  account: Profile
-  verification: Verification
-  owned_count: number
-  joined_count: number
-  pending_applications: number
-  pending_total: number
-  pending_transfers: number
-  pending_invitations: number
-  pending_waitlist: number
-}
 export type Contact = { type: string; value?: string; asset_id?: string; note?: string }
 export type CompetitionRole = {
   id?: string
@@ -123,22 +76,6 @@ export type CompetitionRole = {
   skills?: string
   external_count: number
   owner?: boolean
-}
-export type RoleSeat = CompetitionRole & { id: string; remaining: number; reserved: number; members: number }
-export type RoleOffer = {
-  server_time: string
-  id: string
-  application_id?: string
-  membership_id?: string
-  from_name: string
-  to_id: string
-  to_name: string
-  skills?: string
-  message: string
-  status: string
-  expires_at: string
-  terms_version: number
-  terms?: AdmissionReview
 }
 export type RecruitInput = {
   seeking?: boolean
@@ -169,183 +106,6 @@ export type RecruitInput = {
   extra: Record<string, string>
   contacts: Contact[]
 }
-export type Recruitment = Omit<RecruitInput, 'contacts'> & {
-  role_offer?: RoleOffer
-  role_availability?: RoleSeat[]
-  match_reasons?: string[]
-  matched_session?: Slot
-  conflicting_count?: number
-  sessions?: Slot[]
-  favorited: boolean
-  id: string
-  version: number
-  status: string
-  published_at: string
-  owner: Profile
-  school_name: string
-  campus_name: string
-  confirmed_count: number
-  reserved_count: number
-  remaining_count: number
-  activity_status: string
-  recruit_status: string
-  activity_reason?: string
-  capabilities: {
-    invitation_id?: string
-    wait_id?: string
-    convert_id?: string
-    can_wait: boolean
-    can_apply: boolean
-    can_join: boolean
-    can_view_contacts: boolean
-    can_manage: boolean
-    can_edit: boolean
-    can_decide_applications: boolean
-    can_leave: boolean
-    can_resume: boolean
-    reason?: string
-  }
-}
-export type RecruitTemplate = Draft & { name: string }
-export type Draft = { id: string; version: number; updated_at: string; payload: Partial<RecruitInput> }
-export type TeamSummary = Pick<
-  Recruitment,
-  | 'role_availability'
-  | 'contact_mode'
-  | 'id'
-  | 'title'
-  | 'status'
-  | 'version'
-  | 'confirmed_count'
-  | 'remaining_count'
-  | 'capacity'
-  | 'location_type'
-  | 'school_name'
-  | 'deadline'
-  | 'join_mode'
-  | 'reserved_count'
->
-
-export type AdmissionImpact = {
-  token: string
-  before: RecruitInput
-  after: RecruitInput
-  critical: boolean
-  applications: number
-  invitations: number
-  waiters: number
-  members: number
-  removed_applications: number
-  removed_invitations: number
-  removed_waiters: number
-  minimum: number
-  priority: number
-  available: number
-  delta: number
-}
-
-export type Arrangement = Pick<
-  RecruitInput, 'fee_type' | 'fee_note' | 'requirements' | 'time_note' | 'time_type' | 'location' | 'location_type' | 'role_plan'
-> & {
-  sessions: (Slot & { id: string; location: string; location_type: string })[]
-  total: number
-}
-
-export type AdmissionReview = Arrangement & {
-  version: number
-  previous?: Arrangement
-  latest_change?: string
-  conflicts?: (Slot & { title: string; other_start: string; other_end: string })[]
-  review_token?: string
-  needs_confirmation: boolean
-  fee_confirmation: boolean
-  unknown_place: boolean
-}
-
-export type Application = {
-  role_id?: string
-  flexible: boolean
-  role_offer?: RoleOffer
-  terms_version: number
-  terms?: AdmissionReview
-  wait_request?: string
-  can_wait: boolean
-  intended_role?: string
-  team?: TeamSummary
-  current_member: boolean
-  recruitment_status: string
-  can_nudge: boolean
-  can_reapply: boolean
-  can_chat: boolean
-  nudged_at?: string
-  held?: boolean
-  id: string
-  recruitment_id: string
-  status: string
-  message: string
-  reason?: string
-  created_at: string
-  applicant?: Profile
-}
-export type Member = { id: string; user_id: string; role: string; role_id?: string; role_offer?: RoleOffer; profile: Profile; left_at?: string }
-export type Notification = {
-  terms_summary?: string
-  due_at?: string
-  server_time?: string
-  held?: boolean
-  action_only?: boolean
-  group_size?: number
-  group_total?: number
-  pending_total?: number
-  place_summary?: string
-  id: string
-  type: string
-  reference_id: string
-  recruitment_id?: string
-  action_pending: boolean
-  read_at?: string
-  created_at: string
-}
-
-export const reportReasons: Record<string, string> = {
-  FRAUD: '虚假信息',
-  HARASSMENT: '骚扰',
-  FEES: '收费争议',
-  PRIVACY: '隐私泄露',
-  OTHER: '其他',
-}
-
-export type ChatConversation = {
-  muted: boolean
-  can_send: boolean
-  blocked_by_me: boolean
-  can_view_profile: boolean
-  id: string
-  recruitment_id: string
-  recruitment_title: string
-  initiated_by: string
-  last_message_id?: string
-  last_message_preview?: string
-  last_message_at?: string
-  created_at: string
-  updated_at: string
-  peer: Profile
-  my_last_read_message_id?: string
-  peer_last_read_message_id?: string
-  unread_count: number
-}
-export type ChatMessage = {
-  id: string
-  conversation_id: string
-  sender_id: string
-  client_id?: string
-  kind: string
-  body: string
-  created_at: string
-}
-export type ChatMessagePage = { items: ChatMessage[]; has_more: boolean }
-export type ChatUnread = { messages: number; conversations: number }
-
 const calendarDay = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
   dateStyle: 'short',
@@ -424,11 +184,4 @@ export function timeLabel(
     return start || end
   }
   return team.time_note || (team.time_type === 'RECURRING' ? '周期活动' : '时间协商')
-}
-
-export function validContacts(contacts: Contact[]) {
-  return (
-    contacts.length > 0 &&
-    contacts.every((item) => (item.type.endsWith('_QR') ? item.asset_id : item.value?.trim()))
-  )
 }
