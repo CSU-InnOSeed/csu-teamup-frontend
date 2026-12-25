@@ -1,151 +1,134 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { admin } from '../../shared/api'
+import { admin, ApiError, type Api } from '../../shared/api'
 import { useResource } from '../../shared/hooks'
-import { categoryNames } from '../../shared/model'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
+import { Icon } from '../../shared/ui/Icon'
 import { Section } from '../../shared/ui/Layout'
-import { AdminTitle, Table } from './components'
-import {Weekly} from './Weekly'
+import { AdminTitle } from './components'
+import { BusinessStats, type Stats } from './BusinessStats'
+import { UserSummary, UserTrend, type UserStats } from './UserGrowth'
+import { Weekly } from './Weekly'
+import './overview.css'
 
-const metrics: Record<string, string> = {
-  pending_verifications: '待审认证',
-  overdue_verifications: '超时待审',
-  open_reports: '待处理举报',
-  open_feedback: '待处理反馈',
-  deletion_requests: '待注销账号',
-  active_recruitments: '可加入招募',
-  asset_cleanup_failures: '附件清理失败',
+const queues = [
+  ['pending_verifications', '待审认证', 'shield', 'verification-requests?status=PENDING'],
+  ['open_reports', '未结举报', 'flag', 'reports?status=UNRESOLVED'],
+  ['open_feedback', '待处理反馈', 'message', 'feedback?status=OPEN'],
+  ['deletion_requests', '待注销账号', 'user', 'users?status=DELETION_PENDING'],
+  ['asset_cleanup_failures', '附件清理失败', 'trash', 'jobs'],
+] as const
+
+type Counts = Partial<Record<typeof queues[number][0] | 'overdue_verifications' | 'active_recruitments', number>>
+const updatedTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+})
+
+async function loadUsers(api: Api, path: string, signal: AbortSignal) {
+  const users = await api.getJson<UserStats>(path, { signal })
+  const periods = [users?.today, users?.last_7d, users?.last_30d]
+  const counts = [users?.total, users?.verified, ...periods.flatMap(p => [p?.count, p?.previous])]
+  const validCount = (n: number) => Number.isSafeInteger(n) && n >= 0
+  if (
+    !Number.isFinite(Date.parse(users?.as_of)) || !counts.every(validCount) ||
+    !Array.isArray(users?.daily) || users.daily.length !== 30 ||
+    users.daily.some(day => !validCount(day?.count) || typeof day.date !== 'string')
+  ) {
+    throw new Error('用户统计数据不完整，请稍后重试。')
+  }
+  return users
 }
-type Stats = {
-  category?: {
-    category: string
-    published: number
-    eligible_7d: number
-    grouped_7d: number
-    cancelled: number
-    no_response: number
-    voluntary_exits: number
-  }[]
-  first_response?: Distribution
-  application_wait?: Distribution
-  pending_applications?: { count: number; oldest_seconds?: number }
-  verification_wait?: { count: number; oldest_seconds?: number }
-  verification_decisions?: { reviewed: number; rejected: number }
-  contact_usage_7d?: { eligible: number; used: number }
-  application_acceptance_7d?: { eligible: number; accepted: number }
-  organizer_reuse_30d?: { eligible: number; reused: number }
-}
-type Distribution = { sample: number; median_seconds?: number; p90_seconds?: number }
-export function Overview() {
-  const counts = useResource<Record<string, number>>('/overview', admin, 30000)
-  const stats = useResource<Stats>('/stats', admin)
+
+function WorkQueue({ counts }: { counts: Counts }) {
+  const overdue = counts.overdue_verifications
   return (
-    <>
-      <AdminTitle title="工作概览" />
-      <Failure error={counts.error} retry={counts.reload} />
-      {counts.loading && <Skeleton />}
-      {counts.data && (
-        <div className="admin-metrics">
-          {Object.entries(metrics).map(([key, label]) => key === 'open_feedback' ? (
-            <Link key={key} to="/admin/feedback" className="panel feedback-metric">
-              <small>{label} ›</small>
-              <strong>{counts.data?.[key] ?? '—'}</strong>
-            </Link>
-          ) : (
-            <Section key={key}>
-              <small>{label}</small>
-              <strong>{counts.data?.[key] ?? '—'}</strong>
-            </Section>
-          ))}
-        </div>
-      )}
-      <Weekly/>
-      <Failure error={stats.error} retry={stats.reload} />
-      {stats.data && (
-        <>
-          <Section title="各类别招募数据">
-            <Table headings={['分类', '发布', '7 日成队 / 样本', '取消', '未获响应', '主动退出']}>
-              {stats.data.category?.map((item) => (
-                <tr key={item.category}>
-                  <td>{categoryNames[item.category] || item.category}</td>
-                  <td>{item.published}</td>
-                  <td>
-                    {item.grouped_7d} / {item.eligible_7d}
-                  </td>
-                  <td>{item.cancelled}</td>
-                  <td>{item.no_response}</td>
-                  <td>{item.voluntary_exits}</td>
-                </tr>
-              ))}
-            </Table>
-          </Section>
-          <Section title="转化与处理时长">
-            <Table headings={['指标', '结果']}>
-              <tr>
-                <td>7 日内查看或复制联系方式</td>
-                <td>
-                  {stats.data.contact_usage_7d?.used} / {stats.data.contact_usage_7d?.eligible}
-                </td>
-              </tr>
-              <tr>
-                <td>7 日申请通过</td>
-                <td>
-                  {stats.data.application_acceptance_7d?.accepted} /{' '}
-                  {stats.data.application_acceptance_7d?.eligible}
-                </td>
-              </tr>
-              <tr>
-                <td>30 日内再次发起</td>
-                <td>
-                  {stats.data.organizer_reuse_30d?.reused} / {stats.data.organizer_reuse_30d?.eligible}
-                </td>
-              </tr>
-              <tr>
-                <td>认证退回 / 处理总数</td>
-                <td>
-                  {stats.data.verification_decisions?.rejected} /{' '}
-                  {stats.data.verification_decisions?.reviewed}
-                </td>
-              </tr>
-              {(
-                [
-                  ['首次响应', stats.data.first_response],
-                  ['申请等待', stats.data.application_wait],
-                ] as [string, Distribution | undefined][]
-              ).map(([label, data]) => (
-                <tr key={label}>
-                  <td>{label}</td>
-                  <td>
-                    中位数 {duration(data?.median_seconds)} / P90 {duration(data?.p90_seconds)} /{' '}
-                    {data?.sample || 0} 个样本
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td>待处理加入申请</td>
-                <td>
-                  {stats.data.pending_applications?.count || 0} 条，最长{' '}
-                  {duration(stats.data.pending_applications?.oldest_seconds)}
-                </td>
-              </tr>
-              <tr>
-                <td>待处理校园认证</td>
-                <td>
-                  {stats.data.verification_wait?.count || 0} 条，最长{' '}
-                  {duration(stats.data.verification_wait?.oldest_seconds)}
-                </td>
-              </tr>
-            </Table>
-          </Section>
-        </>
-      )}
-    </>
+    <Section className="work-queue" title="运营待办">
+      {queues.map(([key, label, icon, path]) => (
+        <Link key={key} to={'/admin/' + path}>
+          <Icon name={icon} size={18} />
+          <span>{label}</span>
+          {key === 'pending_verifications' && overdue != null && overdue > 0 && (
+            <small className="overdue-count">超 24 小时 {overdue} 条</small>
+          )}
+          <strong className={key === 'asset_cleanup_failures' && counts[key] ? 'cleanup-alert' : ''}>
+            {counts[key]?.toLocaleString('zh-CN') ?? '—'}
+          </strong>
+          <Icon name="chevron" size={16} />
+        </Link>
+      ))}
+    </Section>
   )
 }
-function duration(seconds?: number) {
-  return seconds == null
-    ? '—'
-    : seconds >= 3600
-      ? (seconds / 3600).toFixed(1) + ' 小时'
-      : Math.round(seconds / 60) + ' 分钟'
+
+export function Overview() {
+  const [explain, setExplain] = useState(false)
+  const [details, setDetails] = useState(false)
+  const users = useResource('/stats/users', admin, 60000, loadUsers)
+  const counts = useResource<Counts>('/overview', admin, 30000)
+  const stats = useResource<Stats>(details ? '/stats' : null, admin)
+  const refreshing = users.refreshing || counts.refreshing || stats.refreshing
+  function refresh() {
+    users.reload()
+    counts.reload()
+    if (details) stats.reload()
+  }
+  const userError = users.error instanceof ApiError && users.error.status === 404
+    ? new Error('当前服务暂未提供用户统计。更新后端后请重试。')
+    : users.error
+  return (
+    <div className="overview stack">
+      <AdminTitle title="工作概览">
+        <div className="overview-actions">
+          {users.data && (
+            <small>
+              {users.error ? '上次更新' : '更新于'}{' '}
+              <time dateTime={users.data.as_of}>{updatedTime.format(new Date(users.data.as_of))}</time> · 北京时间
+            </small>
+          )}
+          <button className="link-button" aria-expanded={explain} onClick={() => setExplain(!explain)}>
+            <Icon name="help" size={16} />统计口径
+          </button>
+          <button
+            className="button overview-refresh"
+            disabled={refreshing}
+            onClick={refresh}
+          >
+            <Icon name="refresh" size={16} />{refreshing ? '刷新中' : '刷新'}
+          </button>
+        </div>
+      </AdminTitle>
+      {explain && (
+        <Section className="overview-rules">
+          <p><b>当前用户</b>包括正常、禁用和待注销的学生账号。有效认证要求账号正常且校园认证仍在有效期内。</p>
+          <p><b>新增用户</b>按注册时间计数，之后注销不扣减。所有用户指标都排除测试账号和管理员。</p>
+          <p><b>同期比较</b>按北京时间计算，近 7 天和近 30 天都含今天。对比区间分别前移 1、7 或 30 天，截止到同一时刻。</p>
+        </Section>
+      )}
+      <Failure error={userError} retry={users.reload} />
+      {users.loading && <Skeleton count={1} />}
+      {users.data && <UserSummary users={users.data} />}
+      <Failure error={counts.error} retry={counts.reload} />
+      <div className="overview-middle">
+        {users.data && <UserTrend daily={users.data.daily} />}
+        {counts.loading && <Skeleton count={1} />}
+        {counts.data && <WorkQueue counts={counts.data} />}
+      </div>
+      <Section className="overview-report">
+        <div className="spread">
+          <div>
+            <h2>招募与转化</h2>
+            <p>当前可加入招募 <strong>{counts.data?.active_recruitments?.toLocaleString('zh-CN') ?? '—'}</strong> 条</p>
+          </div>
+          <button className="link-button accent" aria-expanded={details} onClick={() => setDetails(!details)}>
+            {details ? '收起明细' : '查看明细'}
+          </button>
+        </div>
+        <Failure error={stats.error} retry={stats.reload} />
+        {stats.loading && <Skeleton count={1} />}
+        {stats.data && <BusinessStats stats={stats.data} />}
+      </Section>
+      <Weekly />
+    </div>
+  )
 }

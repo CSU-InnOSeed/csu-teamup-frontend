@@ -76,25 +76,6 @@
   width: min(100%, 460px);
   padding: 25px;
 }
-.admin-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
-}
-.admin-metrics .panel strong {
-  display: block;
-  font-size: 1.75rem;
-  margin-top: 7px;
-}
-.admin-metrics .panel {
-  border: 1px solid var(--line);
-}
-.admin-metrics .feedback-metric:hover {
-  border-color: var(--blue);
-}
-.feedback-metric small {
-  color: var(--blue-dark);
-}
 .feedback-summary {
   display: -webkit-box;
   -webkit-line-clamp: 2;

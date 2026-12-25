@@ -239,14 +239,17 @@ function CurrentWeek() {
 export function Weekly() {
   const [open, setOpen] = useState(false)
   return (
-    <Section className="stack">
+    <Section className="stack overview-report">
       <div className="spread">
-        <h2>组队周报</h2>
+        <div>
+          <h2>组队周报</h2>
+          {!open && <p>账号找回、报名与补位、出席回应、邮件投递和发布耗时</p>}
+        </div>
         <button className="link-button accent" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? '收起周报' : '查看周报'}
         </button>
       </div>
-      {open ? <CurrentWeek /> : <small>账号找回、报名与补位、出席回应、邮件投递和发布耗时</small>}
+      {open && <CurrentWeek />}
     </Section>
   )
 }

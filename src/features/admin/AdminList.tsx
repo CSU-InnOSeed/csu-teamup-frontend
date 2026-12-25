@@ -338,7 +338,8 @@ export function AdminList({ kind }: { kind: ListKind }) {
             setNotice(choice.target + ' 已完成' + choice.label)
             setChoice(undefined)
             const leavesFilter = (kind === 'appeals' && status === 'OPEN') ||
-              (kind === 'users' && status && /\/(disable|restore|complete-deletion)$/.test(choice.path))
+              (kind === 'users' && status && (choice.path.endsWith('/complete-deletion') ||
+                (status !== 'CURRENT' && /\/(disable|restore)$/.test(choice.path))))
             if (leavesFilter && rows.length === 1 && offset) setOffset(offset - 20)
             else state.reload()
           }}

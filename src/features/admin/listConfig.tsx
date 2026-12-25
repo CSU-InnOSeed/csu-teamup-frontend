@@ -63,6 +63,7 @@ export const listConfig: Record<
     ],
     statuses: {
       '': '全部',
+      CURRENT: '当前用户',
       ACTIVE: '正常',
       DISABLED: '已禁用',
       DELETION_PENDING: '待注销',
@@ -78,7 +79,7 @@ export const listConfig: Record<
       ['status', '处理状态'],
       ['created_at', '提交时间'],
     ],
-    statuses: { '': '全部', OPEN: '待处理', IN_REVIEW: '处理中', RESOLVED: '已处理', DISMISSED: '不成立' },
+    statuses: { '': '全部', UNRESOLVED: '未结举报', OPEN: '待处理', IN_REVIEW: '处理中', RESOLVED: '已处理', DISMISSED: '不成立' },
   },
   feedback: {
     fields: [
