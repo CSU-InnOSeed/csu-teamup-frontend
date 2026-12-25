@@ -19,7 +19,12 @@ const settingsPath = '/policy/verification-mail'
 const qqPath = '/policy/verification-qq'
 const problems: Record<string, string> = {
   expired: '绑定已过期，请重新开始。',
-  connection_failed: '连接 QQ 失败，请检查机器人凭据、群事件权限和服务器网络。',
+  qq_access_failed: '未能获取 QQ 访问令牌，请检查服务器网络、AppID 和 AppSecret。',
+  qq_gateway_failed: '获取 QQ 网关失败，请检查服务器出口 IP 白名单及接口访问权限。',
+  qq_gateway_address: 'QQ 返回的网关地址未通过安全校验，请检查后端网关配置。',
+  qq_dial_failed: '无法连接 QQ 消息网关，请检查服务器到网关的 WebSocket 和 TLS 连接。',
+  qq_intent_denied: 'QQ 拒绝订阅事件（4014），请检查群聊和群内 @ 机器人事件权限。',
+  connection_failed: 'QQ 事件连接中断，请检查机器人权限及服务器网络后重新绑定。',
   permission_denied: '请群主确认机器人已入群，并允许它主动在群聊内发言。',
   test_failed: '无法确认测试消息送达。请检查机器人权限，稍后重新绑定。',
   quiet: 'QQ 暂停接收主动消息，请在北京时间 06:00 后重试。',
