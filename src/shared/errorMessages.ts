@@ -1,4 +1,8 @@
 const messages: Record<string, string> = {
+  qq_not_configured: '服务器尚未配置 QQ 机器人，请先完成接入。',
+  qq_binding_expired: '绑定已过期或机器人配置已更改，请重新绑定。',
+  qq_invalid_code: '确认码不正确，请核对管理群里最后一条测试消息。',
+  qq_quiet_hours: '每天 00:00 至 06:00 无法发送 QQ 测试消息，请在北京时间 06:00 后绑定。',
   authentication_required: '当前没有有效的登录信息，请重新登录后再继续。',
   unauthorized: '登录已失效，请重新登录后再继续。',
   forbidden: '当前账号没有执行此操作的权限，请确认登录的账号和所需身份。',

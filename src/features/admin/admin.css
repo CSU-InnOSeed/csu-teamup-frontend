@@ -208,6 +208,66 @@ td .button {
 [aria-checked=true] .review-mail-track { background: var(--blue); }
 [aria-checked=true] .review-mail-track::before { transform: translateX(20px); }
 .review-mail p { margin: 4px 0 0; line-height: 1.6; }
+.review-qq {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.qq-tag {
+  color: var(--muted);
+  background: var(--paper);
+  padding: 4px 10px;
+  font-size: .86rem;
+  border-radius: 6px;
+}
+.qq-tag.on, .qq-command {
+  color: var(--blue-dark);
+  background: var(--blue-soft);
+}
+.qq-guide, .qq-binding, .qq-actions {
+  margin-top: 12px;
+}
+.qq-guide summary {
+  cursor: pointer;
+  font-size: .92rem;
+  font-weight: 600;
+  color: var(--blue-dark);
+  padding: 6px 0;
+}
+.qq-guide ol {
+  padding-left: 1.45rem;
+  margin: 6px 0;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.qq-guide a { text-decoration: underline; }
+.qq-binding {
+  padding: 14px;
+  background: var(--paper);
+  border-radius: 10px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.qq-command {
+  user-select: all;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 1.12rem;
+}
+.qq-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.qq-actions input {
+  width: 10rem;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+}
+.qq-result { color: var(--blue-dark); }
+.review-mail [role=alert] { color: var(--red); }
 @media (max-width: 760px) {
   .admin-shell {
     display: block;
