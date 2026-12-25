@@ -1,5 +1,22 @@
 import { expect, test } from '@playwright/test'
 
+test('群测试消息被拒绝时显示准确的 QQ 错误码并保留邮件', async ({ page }) => {
+  let code = 40034105
+  await page.route('**/admin/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.includes('/auth/')) return route.fulfill({ json: { access_token: 'mock-only' } })
+    return route.fulfill({ json: path.endsWith('/verification-mail') ? {
+      version: 2, enabled: true, recipient_count: 5, qq_enabled: false, qq_configured: true,
+      qq_state: 'qq_denied_' + code,
+    } : {} })
+  })
+  for (code of [40034105, 40034101, 40034102, 40054002, 40054003, 40054008]) {
+    await page.goto('/admin/policy')
+    await expect(page.getByRole('alert')).toContainText(String(code))
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
+  }
+})
+
 for (const width of [1280, 390]) {
   test(`QQ 群提醒绑定、核对和恢复邮件（${width}px）`, async ({ page }) => {
     await page.setViewportSize({ width, height: 880 })
