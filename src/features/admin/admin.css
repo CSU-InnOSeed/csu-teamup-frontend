@@ -153,6 +153,46 @@ td .button {
 .admin-main .form-grid > .button {
   justify-self: start;
 }
+.card-expiry-warning {
+  color: var(--red);
+  font-weight: 650;
+}
+.review-card-expiry {
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.expiry-options {
+  display: flex;
+  gap: 6px;
+}
+.expiry-options label {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: .9rem;
+  cursor: pointer;
+}
+.expiry-options input {
+  margin: 0;
+  accent-color: var(--blue);
+}
+.expiry-options label:has(:checked) {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  color: var(--blue-dark);
+}
+.review-card-expiry > :is(small, .field) {
+  margin-top: 10px;
+}
+.review-card-expiry > small {
+  display: block;
+  line-height: 1.6;
+}
 .review-mail-row,
 .review-mail-row button {
   display: flex;

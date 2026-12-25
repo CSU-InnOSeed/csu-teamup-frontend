@@ -6,6 +6,11 @@ const messages: Record<string, string> = {
   invalid_campus: '所选校区已不可用，或不属于当前学校。请重新选择学校和校区。',
   student_number_unavailable: '该校的学号当前无法用于认证。请核对学校和学号，如信息无误，请联系管理员核实。',
   review_timed_out: '这份申请已超过审核期限，请刷新审核列表查看最新状态。',
+  verification_card_expired: '证件到期日期已过。请核对材料，日期误填时可更正，证件确已过期请退回材料。',
+  invalid_verification_valid_until: '认证有效期已过，请选择今天或以后的日期，或留空使用系统期限。',
+  invalid_card_expiry_correction: '请在通过审核时选择更正或清空证件到期日期，两项只能选择一项。',
+  unchanged_card_expiry: '证件到期日期未改变，请保留原值或选择其他日期。',
+  card_expiry_reason_required: '请填写 1–300 字的更正原因，不能只输入空格。',
   suggestion_entry_disabled: '学校、城市或校区已停用。请先在「学校与分类」中核实状态，再处理补录。',
   suggestion_city_conflict: '该校区已归属其他城市。请在「学校与分类」中核对，当前申请仍待处理。',
   city_change_confirmation_required: '校区所属城市发生了变化，请先查看影响范围，再确认修改。',
@@ -37,8 +42,10 @@ function fieldHint(path: string) {
   if (Object.hasOwn(fieldHints, path)) return fieldHints[path]
   if (/^\/school-suggestions\/\d+\/resolve$/.test(path))
     return '补录时请填全学校、校区和城市。仅回复时，请填写 1–300 字的处理结论。'
-  if (/^\/verification-requests\/\d+\/(approve|reject)$/.test(path))
-    return '请核对认证有效期和处理说明，退回申请时须填写原因。'
+  if (/^\/verification-requests\/\d+\/approve$/.test(path))
+    return '请核对证件到期日期和认证有效期。更正或清空日期时，请填写更正原因。'
+  if (/^\/verification-requests\/\d+\/reject$/.test(path))
+    return '退回材料时请填写 1–300 字的处理说明。'
   return '提交内容未通过校验，请检查必填项、文字长度和所选选项。'
 }
 

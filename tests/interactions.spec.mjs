@@ -100,6 +100,35 @@ test('退回认证拒绝空白，改选通过后清除错误，提交时不能�
   expect(submissions).toBe(1)
 })
 
+test('核对日期后取消更正不会影响普通通过，清空日期必须说明原因', async ({ page }) => {
+  const submissions = []
+  await mockAdmin(page, (path, _, req) => {
+    if (req.method() === 'POST') {
+      submissions.push(req.postDataJSON())
+      return
+    }
+    return {
+      verification: {
+        id: '42', user_id: '1', status: submissions.length ? 'APPROVED' : 'PENDING', version: 1,
+        card_expires_at: '2099-01-01T15:59:59Z',
+      },
+      document: { name: '测试申请人', student_no: '123' }, asset_ids: [],
+    }
+  })
+  await page.goto('/admin/verification-requests/42')
+  await button(page, '通过审核').click()
+  await page.getByRole('radio', { name: '清空日期' }).check()
+  await page.getByLabel('更正原因').fill('   ')
+  await button(page, '清空日期并通过').click()
+  await expect(page.getByRole('alert')).toContainText('更正原因')
+  await button(page, '关闭').click()
+  await button(page, '通过审核').click()
+  await expect(page.getByRole('radio', { name: '保留原值' })).toBeChecked()
+  await button(page, '确认提交').click()
+  await expect(button(page, '撤销用户认证')).toBeVisible()
+  expect(submissions).toEqual([{ version: 1, reason: '' }])
+})
+
 test('变更管理员角色前显示对象，取消不提交，确认后更新角色', async ({ page }) => {
   let granted = false
   await mockAdmin(page, (path, _, req) => {

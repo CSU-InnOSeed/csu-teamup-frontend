@@ -24,10 +24,17 @@ type ReviewData = {
     reason?: string
     review_by?: string
     created_at: string
+    card_expires_at?: string
   }
   document: { name: string; student_no: string; note: string }
   asset_ids: string[]
 }
+
+const shanghaiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
+const endOfDay = (date: string) => new Date(date + 'T23:59:59+08:00').toISOString()
+const cardActions = { keep: '保留原值', set: '更正日期', clear: '清空日期' }
+type CardAction = keyof typeof cardActions
+
 export function VerificationReview() {
   const location = useLocation()
   const { id } = useParams()
@@ -35,28 +42,54 @@ export function VerificationReview() {
   const source = useResource<ReviewData>(base, admin)
   const action = useAction()
   const [decision, setDecision] = useState<'approve' | 'reject' | 'revoke'>()
+  const [cardAction, setCardAction] = useState<CardAction>('keep')
   const data = source.data
+  const now = new Date()
+  const today = shanghaiDate.format(now)
+  const card = data?.verification.card_expires_at
+  const cardDate = card ? shanghaiDate.format(new Date(card)) : '未填写'
+  const expired = !!card && Date.parse(card) <= now.getTime()
+  const expiry = (
+    <span className={expired ? 'card-expiry-warning' : undefined}>
+      {cardDate}{expired && ' · 已过期'}
+    </span>
+  )
+  const correcting = decision === 'approve' && cardAction !== 'keep'
+  const needsReason = decision !== 'approve' || correcting
+  const blocked = decision === 'approve' && expired && !correcting
+  const submitLabel = !correcting ? '确认提交' : cardAction === 'clear' ? '清空日期并通过' : '更正并通过'
+
   function choose(value: NonNullable<typeof decision>) {
     action.clear()
+    setCardAction('keep')
     setDecision(value)
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (blocked || !data) return
     const form = new FormData(e.currentTarget)
     const until = String(form.get('valid_until') || '')
     void action.run(async () => {
       const reason = String(form.get('reason') || '').trim()
-      if (decision !== 'approve' && !reason) throw new Error('请填写处理说明，不能只输入空格。')
+      if (needsReason && !reason) {
+        throw new Error(correcting ? '请填写更正原因，不能只输入空格。' : '请填写处理说明，不能只输入空格。')
+      }
+      const corrected = String(form.get('corrected_card_expires_at') || '')
+      if (correcting && cardAction === 'set' && (!corrected || corrected < today || corrected === cardDate)) {
+        throw new Error('请选择不同于原值的证件到期日期，日期不能早于今天。')
+      }
       await admin.getJson(
         decision === 'revoke'
-          ? '/users/' + data?.verification.user_id + '/revoke-verification'
+          ? '/users/' + data.verification.user_id + '/revoke-verification'
           : base + '/' + decision,
         {
           method: 'POST',
           body: {
-            version: data?.verification.version,
+            version: data.verification.version,
             reason,
-            valid_until: until ? new Date(until + 'T23:59:59+08:00').toISOString() : undefined,
+            valid_until: until ? endOfDay(until) : undefined,
+            corrected_card_expires_at: correcting && cardAction === 'set' ? endOfDay(corrected) : undefined,
+            clear_card_expiry: correcting && cardAction === 'clear' ? true : undefined,
           },
         },
       )
@@ -92,6 +125,7 @@ export function VerificationReview() {
           <p>
             真实姓名 {data.document.name} · 学号 {data.document.student_no}
           </p>
+          <p>证件到期日期 {expiry}</p>
           {data.document.note && <p>补充说明 {data.document.note}</p>}
           {data.verification.reason && <p>处理原因 {verificationReason(data.verification.reason)}</p>}
           <div className="inline wrap">
@@ -138,16 +172,53 @@ export function VerificationReview() {
           <form className="form-grid" onSubmit={submit}>
             <p>申请单 {id} · {data?.applicant_nickname || data?.document.name}</p>
             {decision === 'approve' && (
-              <Field label="有效期至（选填）">
-                <input type="date" name="valid_until" min={new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())} />
-              </Field>
+              <>
+                <fieldset className="review-card-expiry" disabled={action.busy}>
+                  <legend>证件到期日期 {expiry}</legend>
+                  <div className="expiry-options">
+                    {(Object.keys(cardActions) as CardAction[]).map(value => {
+                      if ((value === 'clear' && !card) || (value === 'keep' && expired)) return null
+                      return (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="card_action"
+                            value={value}
+                            checked={cardAction === value}
+                            onChange={() => {
+                              setCardAction(value)
+                              action.clear()
+                            }}
+                          />
+                          {cardActions[value]}
+                        </label>
+                      )
+                    })}
+                  </div>
+                  {cardAction === 'set' && (
+                    <Field label="更正后的证件到期日期" required>
+                      <input type="date" name="corrected_card_expires_at" min={today} required />
+                    </Field>
+                  )}
+                  {blocked && <small>请核对材料。日期填错时可更正，证件未注明到期日时可清空。证件确已过期请退回材料。</small>}
+                  {cardAction === 'clear' && <small>仅在核实证件未注明到期日期后清空。</small>}
+                </fieldset>
+                <Field label="认证有效期至（选填）">
+                  <input type="date" name="valid_until" min={today} />
+                  <small>
+                    {cardAction === 'clear' || (!card && cardAction === 'keep')
+                      ? '留空使用系统认证期限，填写日期只能缩短期限。'
+                      : '认证期限不能超过系统期限或证件到期日期。'}
+                  </small>
+                </Field>
+              </>
             )}
-            <Field label="处理说明" required={decision !== 'approve'}>
-              <textarea name="reason" rows={3} maxLength={300} required={decision !== 'approve'} />
+            <Field label={correcting ? '更正原因' : '处理说明'} required={needsReason}>
+              <textarea name="reason" rows={3} maxLength={300} required={needsReason} />
             </Field>
             <Failure error={action.error} />
-            <button className="button primary" disabled={action.busy}>
-              {action.busy ? '提交中…' : '确认提交'}
+            <button className="button primary" disabled={action.busy || blocked}>
+              {action.busy ? '提交中…' : submitLabel}
             </button>
           </form>
         </Modal>
