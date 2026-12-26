@@ -1,0 +1,44 @@
+name: 麓伴管理仓 CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  admin:
+    name: 管理端检查、构建与浏览器测试
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_STUDENT_URL: http://127.0.0.1:25931
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm test
+
+  regression:
+    name: 双站验收
+    needs: admin
+    uses: CSU-InnOSeed/csu-teamup/.github/workflows/teamup-regression.yml@main
+    with:
+      admin_sha: ${{ github.sha }}
+      suite: ${{ github.event_name == 'pull_request' && 'smoke' || 'full' }}

@@ -28,9 +28,11 @@ npx playwright install chromium
 npm test
 ```
 
-独立浏览器测试使用模拟接口，覆盖审核链接直接登录、首次改密后重新登录、返回学生站、筛选、图片预览和退出。跨端测试由 `csu-teamup/frontend/tests/e2e` 运行，设置 `TEAMUP_ADMIN_DIR` 为本仓库绝对路径并提前构建管理端。手动运行 [配对验收](.github/workflows/teamup-regression.yml) 时，选择待验证的管理端版本，填写主仓 40 位提交号 `backend_sha`，保存两边的提交号。
+独立浏览器测试使用模拟接口，覆盖审核链接直接登录、首次改密后重新登录、返回学生站、筛选、图片预览、QQ 群提醒和退出。跨端测试由 `csu-teamup/frontend/tests/e2e` 运行，设置 `TEAMUP_ADMIN_DIR` 为本仓库绝对路径并提前构建管理端。
 
-配对工作流使用临时 PostgreSQL 与 Redis 运行学生及管理员 API 联调，再执行分模块检查和连续两轮浏览器回归。工作流使用两个独立端口构建站点，并启用 `TEAMUP_E2E_SPLIT=1`，验证旧审核链接、登录、刷新和返回学生站。首次拆分对应主仓 v3.0.0 与本仓库 v1.0.0。
+[管理仓 CI](.github/workflows/ci.yml) 在向 `main` 提交 PR 或推送时执行代码检查、构建和独立浏览器测试。通过后调用主仓的共享验收工作流，将本次管理端提交与主仓 `main` 配对。PR 运行快速联调，推送后运行一次全量。工作流只使用临时测试服务，不连接生产服务器。
+
+从 [Actions → 麓伴前后端配对验收](https://github.com/CSU-InnOSeed/csu-teamup-frontend/actions/workflows/teamup-regression.yml) 手动运行时，选择管理端版本，填写主仓 API 的 40 位小写提交号 `backend_sha`。学生端默认使用同一提交，也可用 `student_sha` 独立指定。默认 `extended` 保留逐模块检查和连续两轮回归，也可以选择 `smoke` 或 `full`。运行摘要列出实际的三个提交号。需要直接输入管理端提交号时，使用[主仓入口与验收说明](https://github.com/CSU-InnOSeed/csu-teamup/blob/main/docs/ci.md)。
 
 ## 站点路由
 
