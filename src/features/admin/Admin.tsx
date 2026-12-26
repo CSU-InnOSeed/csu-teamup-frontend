@@ -1,21 +1,22 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useAdminSession, usePageTransition } from '../../shared/hooks'
-import { Failure } from '../../shared/ui/Feedback'
+import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { BrandMark } from '../../shared/ui/BrandMark'
-import { AdminList } from './AdminList'
-import { AdminRoles } from './AdminRoles'
 import { AdminLogin, AdminPassword } from './Auth'
-import { Dictionary } from './Dictionary'
-import { FeedbackReview } from './FeedbackReview'
-import { Overview } from './Overview'
-import { Policy } from './Policy'
-import { RecruitmentReview } from './RecruitmentReview'
-import { ReportReview } from './ReportReview'
-import { VerificationReview } from './VerificationReview'
 import { nav } from './navigation'
 import './admin.css'
+
+const AdminList = lazy(() => import('./AdminList').then(m => ({ default: m.AdminList })))
+const AdminRoles = lazy(() => import('./AdminRoles').then(m => ({ default: m.AdminRoles })))
+const Dictionary = lazy(() => import('./Dictionary').then(m => ({ default: m.Dictionary })))
+const FeedbackReview = lazy(() => import('./FeedbackReview').then(m => ({ default: m.FeedbackReview })))
+const Overview = lazy(() => import('./Overview').then(m => ({ default: m.Overview })))
+const Policy = lazy(() => import('./Policy').then(m => ({ default: m.Policy })))
+const RecruitmentReview = lazy(() => import('./RecruitmentReview').then(m => ({ default: m.RecruitmentReview })))
+const ReportReview = lazy(() => import('./ReportReview').then(m => ({ default: m.ReportReview })))
+const VerificationReview = lazy(() => import('./VerificationReview').then(m => ({ default: m.VerificationReview })))
 
 export default function Admin() {
   const session = useAdminSession()
@@ -98,7 +99,9 @@ function AdminLayout() {
         <Failure error={action.error} />
       </aside>
       <main ref={page} className="admin-main stack">
-        <Outlet />
+        <Suspense fallback={<Skeleton />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

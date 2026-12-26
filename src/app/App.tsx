@@ -7,7 +7,7 @@ const sessionBoundary = {
     hydrateFallbackElement: <main className="page"><Skeleton /></main>,
     errorElement: (
         <main className="page">
-            <Failure error={new Error('无法恢复登录状态，请检查网络后重试')} retry={() => window.location.reload()} />
+            <Failure error={new Error('后台页面加载失败，请检查网络后重试')} retry={() => window.location.reload()} />
         </main>
     ),
     shouldRevalidate: () => false,

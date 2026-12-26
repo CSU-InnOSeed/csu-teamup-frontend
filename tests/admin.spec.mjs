@@ -32,6 +32,27 @@ test('管理端仅恢复管理员会话，支持登录、审核页刷新和退�
   expect(studentRequests).toEqual([])
 })
 
+test('登录后才下载业务页面，加载中断后可以在原地址重试', async ({ page }) => {
+  let signedIn = false
+  await page.route('**/admin/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/auth/login')) signedIn = true
+    if (!signedIn) return route.fulfill({ status: 401, json: {} })
+    if (path.includes('/auth/')) return route.fulfill({ json: { access_token: 'test-admin' } })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/admin/')
+  await page.getByLabel('管理员账号').fill('reviewer')
+  await page.getByLabel('密码').fill('test-password')
+  await page.route('**/*.js', route => route.abort())
+  await page.getByRole('button', { name: '登录后台' }).click()
+  await expect(page.getByRole('alert')).toContainText('后台页面加载失败')
+  await page.unroute('**/*.js')
+  await page.getByRole('button', { name: '重试' }).click()
+  await expect(page.getByRole('heading', { name: '工作概览' })).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/$/)
+})
+
 for (const first of [false, true]) {
   test(first ? '首次改密、刷新并重登后回到原申请' : '从邮件登录直达原申请，保留筛选和锚点', async ({ page }) => {
     let mustChange = first
