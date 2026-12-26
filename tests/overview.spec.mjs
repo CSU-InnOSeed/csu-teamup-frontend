@@ -65,6 +65,35 @@ test('首页展示北京时间、同期差和连续注册趋势，只有展开�
   await expect(page.getByLabel('状态')).toHaveValue('OPEN')
 })
 
+test('返回后台时焦点和可见性事件共用一次刷新，手动刷新仍能取新数据', async ({ page }) => {
+  let total = 11000
+  await mockDashboard(page, () => ({ json: { ...users(), total } }))
+  await expect(summary(page)).toContainText('11,000')
+  total = 11001
+  const requests = await page.evaluate(() => {
+    // 在浏览器发起请求时计数，被后一次刷新取消的请求可能到不了服务端。
+    const original = window.fetch
+    const calls = []
+    window.fetch = (input, options) => {
+      calls.push(new URL(input, location.href).pathname)
+      return original(input, options)
+    }
+    try {
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    } finally {
+      window.fetch = original
+    }
+    return calls
+  })
+  expect(requests.filter(path => path.endsWith('/stats/users'))).toHaveLength(1)
+  expect(requests.filter(path => path.endsWith('/overview'))).toHaveLength(1)
+  await expect(summary(page)).toContainText('11,001')
+  total = 11002
+  await button(page, '刷新').click()
+  await expect(summary(page)).toContainText('11,002')
+})
+
 test('展开明细按加入方式展示首次响应，审核时长和待审数量分开计算', async ({ page }) => {
   await mockDashboard(page, () => ({ json: users() }))
   let reviews = 14

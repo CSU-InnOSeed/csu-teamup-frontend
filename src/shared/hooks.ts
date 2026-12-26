@@ -104,12 +104,18 @@ export function useResource<T>(path: string | null, api: Api = admin, poll = 0, 
             error,
           }))
         })
+        .finally(() => {
+          if (controller === request) controller = undefined
+        })
     }
+    // A single tab switch can fire both events. Keep the pending read alive.
     const visible = () => {
-      if (!document.hidden) run()
+      if (!document.hidden && !controller) run()
     }
     run()
-    const timer = poll ? window.setInterval(visible, poll) : undefined
+    const timer = poll ? window.setInterval(() => {
+      if (!document.hidden) run()
+    }, poll) : undefined
     if (poll) document.addEventListener('visibilitychange', visible)
     if (poll) window.addEventListener('focus', visible)
     return () => {
