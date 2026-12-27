@@ -1,12 +1,9 @@
-@import '@fontsource-variable/inter/index.css';
-
 .overview {
   --overview-padding: 24px;
   container-type: inline-size;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
-  font-family: 'Inter Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .overview .panel {
@@ -84,6 +81,11 @@
   font-weight: 650;
   font-size: 2.15rem;
   line-height: 1.25;
+}
+.user-summary dd:first-of-type,
+.trend-axis,
+.trend-bar {
+  font-family: system-ui, sans-serif;
 }
 .user-summary dl > div:first-child dd:first-of-type {
   font-size: 2.45rem;
