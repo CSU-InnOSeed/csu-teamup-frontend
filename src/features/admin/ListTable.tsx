@@ -55,6 +55,8 @@ export function ListTable({ kind, rows, disabled, onChoose, onSuggest }: Props) 
                   <StatusBadge status={String(row.status)}>{cell(key, row.status, kind)}</StatusBadge>
                 ) : cell(key, row[key], kind)}
                 {key === 'created_at' && overdue && <small className="wait-warning">等待超 24 小时</small>}
+                {kind === 'verification-requests' && key === 'status' && row.status === 'APPROVED' &&
+                  row.current_identity === false && <small className="muted"> 历史记录</small>}
               </RecordCell>
             ))}
             {kind !== 'audit' && (

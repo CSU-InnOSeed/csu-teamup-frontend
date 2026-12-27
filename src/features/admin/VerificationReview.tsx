@@ -14,6 +14,7 @@ import { useReview } from './useReview'
 import './verification.css'
 
 type ReviewData = {
+  current_identity?: boolean
   applicant_nickname?: string
   school_name?: string
   campus_name?: string
@@ -68,6 +69,7 @@ export function VerificationReview() {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (blocked || !decision || !data || source.blocked) return
+    if (decision === 'revoke' && data.current_identity !== true) return
     const form = new FormData(e.currentTarget)
     const until = String(form.get('valid_until') || '')
     void action.run(async () => {
@@ -88,7 +90,7 @@ export function VerificationReview() {
         decision === 'revoke'
           ? '/users/' + data.verification.user_id + '/revoke-verification'
           : base + '/' + decision,
-        {
+        decision === 'revoke' ? { verification_id: data.verification.id, reason } : {
           version: data.verification.version,
           reason,
           valid_until: until ? endOfDay(until) : undefined,
@@ -148,11 +150,20 @@ export function VerificationReview() {
                 </button>
               </>
             )}
-            {data.verification.status === 'APPROVED' && (
-              <button className="button danger" disabled={source.blocked} onClick={() => choose('revoke')}>
-                撤销用户认证
-              </button>
-            )}
+            {data.verification.status === 'APPROVED' && (data.current_identity === false ? (
+              <p className="muted">这是历史认证记录。请打开当前认证对应的申请单进行操作。</p>
+            ) : (
+              <>
+                <button
+                  className="button danger"
+                  disabled={source.blocked || data.current_identity !== true}
+                  onClick={() => choose('revoke')}
+                >
+                  撤销用户认证
+                </button>
+                {data.current_identity == null && <small>当前服务无法核对认证来源，已暂停撤销操作。</small>}
+              </>
+            ))}
           </div>
         </Section>
       )}

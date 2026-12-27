@@ -69,6 +69,8 @@ const statusHints: Record<number, string> = {
 }
 
 export function errorMessage(status: number, code: string, path: string, retryAfter: number) {
+  if (code === 'version_conflict' && /^\/users\/\d+\/revoke-verification$/.test(path))
+    return '该用户的认证已更新，本次未撤销。请核对最新申请。'
   if (status === 401 && path === '/auth/login')
     return '管理员登录失败，请核对管理员账号和密码，并确认账号仍处于启用状态。'
   if (status === 401 && path === '/auth/password')

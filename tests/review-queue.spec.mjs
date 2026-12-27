@@ -168,6 +168,38 @@ test('举报开始处理后仍可结案，只有终态才提供下一条未结�
   expect(decisions).toEqual([{ status: 'IN_REVIEW', resolution: '' }, { status: 'RESOLVED', resolution: '已核实' }])
 })
 
+test('撤销绑定正在核对的申请，遇到新认证时不重发，历史记录仅供查看', async ({ page }) => {
+  const writes = []
+  await mock(page, (path, params, req) => {
+    if (req.method() === 'POST') {
+      writes.push([path, req.postDataJSON()])
+      return { http: 409, code: 'version_conflict' }
+    }
+    const item = verification('42', 'APPROVED', 2)
+    if (path === '/verification-requests') return [{ ...item.verification, current_identity: false }]
+    return { ...item, current_identity: writes.length === 0 }
+  })
+  await page.goto('/admin/verification-requests/42?status=APPROVED')
+  await button(page, '撤销用户认证').click()
+  await page.getByLabel('处理说明').fill('核对申请材料')
+  await button(page, '确认提交').click()
+  await expect(page.getByRole('alert')).toContainText('该用户的认证已更新')
+  await expect(button(page, '撤销用户认证')).toBeDisabled()
+  await button(page, '核对最新状态').click()
+  await expect(page.getByText(/历史认证记录/)).toBeVisible()
+  await expect(button(page, '撤销用户认证')).toHaveCount(0)
+  await page.getByRole('link', { name: '返回列表' }).click()
+  await expect(page.getByText('历史记录')).toBeVisible()
+  expect(writes).toEqual([['/users/21/revoke-verification', { reason: '核对申请材料', verification_id: '42' }]])
+})
+
+test('旧版接口未提供认证来源时保留历史信息，避免无条件撤销', async ({ page }) => {
+  await mock(page, () => verification('42', 'APPROVED'))
+  await page.goto('/admin/verification-requests/42')
+  await expect(button(page, '撤销用户认证')).toBeDisabled()
+  await expect(page.getByText(/当前服务无法核对认证来源/)).toBeVisible()
+})
+
 test('明确的表单错误允许原地修改，不丢失内容或重复读取详情', async ({ page }) => {
   let reads = 0
   await mock(page, (path, params, req) => {
