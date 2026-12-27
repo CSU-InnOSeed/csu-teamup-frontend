@@ -235,7 +235,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
           <Table
             headings={[...config.fields.map(([, caption]) => caption), ...(kind === 'audit' ? [] : ['操作'])]}
           >
-            {rows.map((row) => (
+            {rows.map((row, position) => (
               <tr
                 key={row.id}
                 className={
@@ -265,7 +265,11 @@ export function AdminList({ kind }: { kind: ListKind }) {
                         </button>
                       )}
                       {detail && (
-                        <Link className="link-button accent" to={{ pathname: '/admin/' + kind + '/' + row.id, search: search.toString() }}>
+                        <Link
+                          className="link-button accent"
+                          state={{ reviewPosition: position }}
+                          to={{ pathname: '/admin/' + kind + '/' + row.id, search: search.toString() }}
+                        >
                           查看
                         </Link>
                       )}

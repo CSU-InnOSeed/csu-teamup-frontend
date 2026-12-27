@@ -100,7 +100,7 @@ function AdminLayout() {
       </aside>
       <main ref={page} className="admin-main stack">
         <Suspense fallback={<Skeleton />}>
-          <Outlet />
+          <Outlet key={pathname} />
         </Suspense>
       </main>
     </div>

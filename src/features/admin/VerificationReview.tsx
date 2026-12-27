@@ -2,15 +2,16 @@ import { verificationReason } from '../../shared/errorMessages'
 import { type FormEvent, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
-import { useAction, useResource } from '../../shared/hooks'
 import { verificationStatusNames } from '../../shared/model'
-import { Failure, Skeleton } from '../../shared/ui/Feedback'
+import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { SecureImage } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { When } from '../../shared/ui/When'
 import { AdminTitle } from './components'
+import { ReviewResult } from './ReviewResult'
+import { useReview } from './useReview'
 
 type ReviewData = {
   applicant_nickname?: string
@@ -39,24 +40,25 @@ export function VerificationReview() {
   const location = useLocation()
   const { id } = useParams()
   const base = '/verification-requests/' + id
-  const source = useResource<ReviewData>(base, admin)
-  const action = useAction()
+  const source = useReview<ReviewData>(base, item => item.verification.status)
+  const { action, data } = source
   const [decision, setDecision] = useState<'approve' | 'reject' | 'revoke'>()
+  const [draft, setDraft] = useState<{ decision: typeof decision; reason: string }>()
   const [cardAction, setCardAction] = useState<CardAction>('keep')
-  const data = source.data
   const now = new Date()
   const today = shanghaiDate.format(now)
   const card = data?.verification.card_expires_at
-  const cardDate = card ? shanghaiDate.format(new Date(card)) : '未填写'
+  const invalidCard = !!card && !Number.isFinite(Date.parse(card))
+  const cardDate = invalidCard ? '日期无效' : card ? shanghaiDate.format(new Date(card)) : '未填写'
   const expired = !!card && Date.parse(card) <= now.getTime()
   const expiry = (
-    <span className={expired ? 'card-expiry-warning' : undefined}>
+    <span className={expired || invalidCard ? 'card-expiry-warning' : undefined}>
       {cardDate}{expired && ' · 已过期'}
     </span>
   )
   const correcting = decision === 'approve' && cardAction !== 'keep'
   const needsReason = decision !== 'approve' || correcting
-  const blocked = decision === 'approve' && expired && !correcting
+  const blocked = decision === 'approve' && (expired || invalidCard) && !correcting
   const submitLabel = !correcting ? '确认提交' : cardAction === 'clear' ? '清空日期并通过' : '更正并通过'
 
   function choose(value: NonNullable<typeof decision>) {
@@ -66,7 +68,7 @@ export function VerificationReview() {
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (blocked || !data) return
+    if (blocked || !decision || !data || source.blocked) return
     const form = new FormData(e.currentTarget)
     const until = String(form.get('valid_until') || '')
     void action.run(async () => {
@@ -75,26 +77,30 @@ export function VerificationReview() {
         throw new Error(correcting ? '请填写更正原因，不能只输入空格。' : '请填写处理说明，不能只输入空格。')
       }
       const corrected = String(form.get('corrected_card_expires_at') || '')
-      if (correcting && cardAction === 'set' && (!corrected || corrected < today || corrected === cardDate)) {
+      const currentDay = shanghaiDate.format(new Date())
+      if (decision === 'approve' && !correcting && card && Date.parse(card) <= Date.now()) {
+        throw new Error('证件已经过期，请重新核对。')
+      }
+      if (until && until < currentDay) throw new Error('认证有效期不能早于今天。')
+      if (correcting && cardAction === 'set' && (!corrected || corrected < currentDay || corrected === cardDate)) {
         throw new Error('请选择不同于原值的证件到期日期，日期不能早于今天。')
       }
-      await admin.getJson(
+      const saved = await source.submit(
         decision === 'revoke'
           ? '/users/' + data.verification.user_id + '/revoke-verification'
           : base + '/' + decision,
         {
-          method: 'POST',
-          body: {
-            version: data.verification.version,
-            reason,
-            valid_until: until ? endOfDay(until) : undefined,
-            corrected_card_expires_at: correcting && cardAction === 'set' ? endOfDay(corrected) : undefined,
-            clear_card_expiry: correcting && cardAction === 'clear' ? true : undefined,
-          },
+          version: data.verification.version,
+          reason,
+          valid_until: until ? endOfDay(until) : undefined,
+          corrected_card_expires_at: correcting && cardAction === 'set' ? endOfDay(corrected) : undefined,
+          clear_card_expiry: correcting && cardAction === 'clear' ? true : undefined,
         },
+        decision === 'approve' ? '已通过校园认证。' : decision === 'reject' ? '已退回认证材料。' : '已撤销用户认证。',
+        decision !== 'revoke',
       )
+      setDraft(saved ? undefined : { decision, reason })
       setDecision(undefined)
-      source.reload()
     })
   }
   return (
@@ -104,9 +110,8 @@ export function VerificationReview() {
           返回列表
         </Link>
       </AdminTitle>
-      <Failure error={source.error} retry={source.reload} />
-      {source.loading && <Skeleton />}
-      {data && !source.error && (
+      <ReviewResult kind="verification-requests" {...source.result} />
+      {data && (
         <Section className="stack">
           <div className="spread">
             <h2>申请单 {data.verification.id}</h2>
@@ -131,16 +136,16 @@ export function VerificationReview() {
           <div className="inline wrap">
             {data.verification.status === 'PENDING' && (
               <>
-                <button className="button primary" disabled={source.refreshing} onClick={() => choose('approve')}>
+                <button className="button primary" disabled={source.blocked} onClick={() => choose('approve')}>
                   通过审核
                 </button>
-                <button className="button danger" disabled={source.refreshing} onClick={() => choose('reject')}>
+                <button className="button danger" disabled={source.blocked} onClick={() => choose('reject')}>
                   退回材料
                 </button>
               </>
             )}
             {data.verification.status === 'APPROVED' && (
-              <button className="button danger" disabled={source.refreshing} onClick={() => choose('revoke')}>
+              <button className="button danger" disabled={source.blocked} onClick={() => choose('revoke')}>
                 撤销用户认证
               </button>
             )}
@@ -171,6 +176,7 @@ export function VerificationReview() {
         >
           <form className="form-grid" onSubmit={submit}>
             <p>申请单 {id} · {data?.applicant_nickname || data?.document.name}</p>
+            {decision === 'revoke' && <p>将撤销该用户当前的校园认证，并暂停其发起的招募。请核对用户和原因。</p>}
             {decision === 'approve' && (
               <>
                 <fieldset className="review-card-expiry" disabled={action.busy}>
@@ -204,7 +210,7 @@ export function VerificationReview() {
                   {cardAction === 'clear' && <small>仅在核实证件未注明到期日期后清空。</small>}
                 </fieldset>
                 <Field label="认证有效期至（选填）">
-                  <input type="date" name="valid_until" min={today} />
+                  <input type="date" name="valid_until" min={today} disabled={action.busy} />
                   <small>
                     {cardAction === 'clear' || (!card && cardAction === 'keep')
                       ? '留空使用系统认证期限，填写日期只能缩短期限。'
@@ -214,7 +220,10 @@ export function VerificationReview() {
               </>
             )}
             <Field label={correcting ? '更正原因' : '处理说明'} required={needsReason}>
-              <textarea name="reason" rows={3} maxLength={300} required={needsReason} />
+              <textarea
+                name="reason" rows={3} maxLength={300} required={needsReason} disabled={action.busy}
+                defaultValue={draft?.decision === decision ? draft.reason : ''}
+              />
             </Field>
             <Failure error={action.error} />
             <button className="button primary" disabled={action.busy || blocked}>

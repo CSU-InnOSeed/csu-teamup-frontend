@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
-import { useAction, useResource } from '../../shared/hooks'
+import { useResource } from '../../shared/hooks'
 import { contactNames, dateLabel, type Contact } from '../../shared/model'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
@@ -10,17 +10,20 @@ import { SecureImage } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { AdminTitle } from './components'
 import { cell, type ListRow } from './listConfig'
+import { ReviewResult } from './ReviewResult'
+import { useReview } from './useReview'
 
 export function ReportReview() {
   const location = useLocation()
   const { id } = useParams()
   const base = '/reports/' + id
-  const state = useResource<{ report: ListRow; asset_ids: string[] }>(base, admin)
+  const state = useReview<{ report: ListRow; asset_ids: string[] }>(base, data => String(data.report.status))
+  const { action } = state
   const [reviewContact, setReviewContact] = useState(false)
   const [status, setStatus] = useState<string>()
+  const [draft, setDraft] = useState<{ status: string; resolution: string }>()
   const contact = useResource<Contact[]>(reviewContact ? base + '/contact' : null, admin)
-  const action = useAction()
-  const item = state.error ? undefined : state.data?.report
+  const item = state.data?.report
   const evidence = useResource<{ sent_at: string; body: string; sender_role: string }[]>(
     item?.object_type === 'CHAT' ? base + '/evidence' : null, admin,
   )
@@ -36,8 +39,7 @@ export function ReportReview() {
           返回列表
         </Link>
       </AdminTitle>
-      <Failure error={state.error} retry={state.reload} />
-      {state.loading && <Skeleton />}
+      <ReviewResult kind="reports" {...state.result} />
       {item && (
         <Section className="stack">
           <div className="spread">
@@ -79,18 +81,18 @@ export function ReportReview() {
           {open && (
             <div className="inline wrap">
               {item.status === 'OPEN' && (
-                <button className="button" disabled={state.refreshing} onClick={() => choose('IN_REVIEW')}>
+                <button className="button" disabled={state.blocked} onClick={() => choose('IN_REVIEW')}>
                   开始处理
                 </button>
               )}
-              <button className="button primary" disabled={state.refreshing} onClick={() => choose('RESOLVED')}>
+              <button className="button primary" disabled={state.blocked} onClick={() => choose('RESOLVED')}>
                 结案
               </button>
-              <button className="button danger" disabled={state.refreshing} onClick={() => choose('DISMISSED')}>
+              <button className="button danger" disabled={state.blocked} onClick={() => choose('DISMISSED')}>
                 标记不成立
               </button>
               {item.object_type === 'CONTACT' && (
-                <button className="button" onClick={() => setReviewContact((value) => !value)}>
+                <button className="button" disabled={state.blocked} onClick={() => setReviewContact((value) => !value)}>
                   {reviewContact ? '收起联系证据' : '专项查看联系证据'}
                 </button>
               )}
@@ -135,10 +137,14 @@ export function ReportReview() {
               const resolution = String(new FormData(e.currentTarget).get('resolution') || '').trim()
               void action.run(async () => {
                 if (status !== 'IN_REVIEW' && !resolution) throw new Error('请填写结案说明')
-                await admin.getJson(base + '/decision', { method: 'POST', body: { status, resolution } })
+                const saved = await state.submit(
+                  base + '/decision', { status, resolution },
+                  status === 'IN_REVIEW' ? '工单已开始处理。' : status === 'RESOLVED' ? '举报工单已结案。' : '已标记举报不成立。',
+                  status !== 'IN_REVIEW',
+                )
+                setDraft(saved ? undefined : { status, resolution })
                 setStatus(undefined)
                 setReviewContact(false)
-                state.reload()
               })
             }}
           >
@@ -146,7 +152,10 @@ export function ReportReview() {
               <p>将工单 {id} 标为处理中，调查完成后再填写结论。</p>
             ) : (
               <Field label="处理结论（举报人可见）" required>
-                <textarea name="resolution" maxLength={500} rows={4} required />
+                <textarea
+                  name="resolution" maxLength={500} rows={4} required disabled={action.busy}
+                  defaultValue={draft?.status === status ? draft.resolution : ''}
+                />
               </Field>
             )}
             <Failure error={action.error} />
