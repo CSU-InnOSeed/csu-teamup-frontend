@@ -26,6 +26,40 @@ test('反馈列表慢于轮询周期时保持原请求，切回前台也不叠�
   await expect.poll(() => reads).toBe(2)
 })
 
+test('回复长时间没有响应时解除等待，只允许核对，迟到的结果不会覆盖已核对状态', async ({ page }) => {
+  const delayed = Promise.withResolvers()
+  let writes = 0
+  await page.clock.install()
+  await page.route(api, async route => {
+    const url = route.request().url()
+    if (url.endsWith('/auth/refresh')) return route.fulfill({ json: { access_token: 'admin' } })
+    if (url.endsWith('/resolve')) {
+      writes++
+      await delayed.promise
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ json: detail })
+  })
+  try {
+    await page.goto('/admin/feedback/31')
+    await page.getByLabel('回复用户').fill('保留这次输入')
+    await page.getByRole('button', { name: '回复并标记已处理' }).click()
+    await expect.poll(() => writes).toBe(1)
+    await page.clock.fastForward(61000)
+    await expect(page.getByRole('alert')).toContainText('超时')
+    await expect(page.getByRole('button', { name: '回复并标记已处理' })).toBeDisabled()
+    await page.getByRole('button', { name: '核对最新状态' }).click()
+    await expect(page.getByLabel('回复用户')).toBeEnabled()
+    delayed.resolve()
+    await page.clock.fastForward(1000)
+    await expect(page.getByLabel('回复用户')).toHaveValue('保留这次输入')
+    await expect(page.getByRole('button', { name: '下一条待处理反馈' })).toHaveCount(0)
+    expect(writes).toBe(1)
+  } finally {
+    delayed.resolve()
+  }
+})
+
 test('关闭再展开联系证据，等待本次权限校验完成才显示内容', async ({ page }) => {
   const slow = Promise.withResolvers()
   let checks = 0

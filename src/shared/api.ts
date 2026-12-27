@@ -38,6 +38,37 @@ type Options = {
   cache?: RequestCache
   keepalive?: boolean
 }
+
+// The deadline covers the response body as well as the initial headers.
+// Preserve caller cancellations so changing screens never leaves a failure alert.
+const requestTimeout = 60_000
+
+async function withDeadline<T>(options: Options, read: (signal: AbortSignal) => Promise<T>) {
+  const caller = options.signal
+  caller?.throwIfAborted()
+  const controller = new AbortController()
+  const cancel = () => controller.abort(caller?.reason)
+  caller?.addEventListener('abort', cancel, { once: true })
+  const timer = window.setTimeout(() => controller.abort(), requestTimeout)
+  try {
+    const data = await read(controller.signal)
+    controller.signal.throwIfAborted()
+    return data
+  } catch (error) {
+    caller?.throwIfAborted()
+    const timedOut = controller.signal.aborted
+    if (!timedOut && !(error instanceof TypeError || error instanceof SyntaxError)) throw error
+    const reason = timedOut ? '请求超时' : navigator.onLine === false ? '设备离线'
+      : error instanceof SyntaxError ? '服务器返回内容不完整' : '连接中断'
+    const write = options.method && options.method !== 'GET' && !options.anonymous
+    const hint = write ? '无法确认本次操作是否成功。请先查看最新状态，避免重复提交。' : '请稍后重试。'
+    throw new TransportError(reason + '，' + hint, { cause: error })
+  } finally {
+    window.clearTimeout(timer)
+    caller?.removeEventListener('abort', cancel)
+  }
+}
+
 export const apiOrigin = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
 function createApi(namespace: string, storageKey: string) {
@@ -91,7 +122,7 @@ function createApi(namespace: string, storageKey: string) {
     return { access_token, must_change_password, return_to }
   }
 
-  async function send(path: string, options: Options, token?: string) {
+  function send(path: string, options: Options, token?: string) {
     const headers = new Headers()
     const sessionRequest = path.startsWith('/auth/')
     if (sessionRequest) headers.set('X-Session-Mode', 'cookie')
@@ -99,25 +130,15 @@ function createApi(namespace: string, storageKey: string) {
     if (options.key) headers.set('Idempotency-Key', options.key)
     const multipart = options.body instanceof FormData
     if (options.body !== undefined && !multipart) headers.set('Content-Type', 'application/json')
-    try {
-      return await fetch(apiOrigin + namespace + path, {
-        method: options.method || 'GET',
-        headers,
-        cache: options.cache ?? 'no-store',
-        credentials: sessionRequest ? 'include' : 'omit',
-        signal: options.signal,
-        keepalive: options.keepalive,
-        body: multipart ? (options.body as FormData) : JSON.stringify(options.body),
-      })
-    } catch (error) {
-      if (options.signal?.aborted) throw error
-      const hint = navigator.onLine === false
-        ? '设备当前处于离线状态，请连接网络后重试。'
-        : options.method && options.method !== 'GET'
-          ? '连接中断，无法确认本次操作是否成功。请先查看最新状态，避免重复提交。'
-          : '暂时无法连接服务器，请检查网络连接后重试。'
-      throw new TransportError(hint, { cause: error })
-    }
+    return fetch(apiOrigin + namespace + path, {
+      method: options.method || 'GET',
+      headers,
+      cache: options.cache ?? 'no-store',
+      credentials: sessionRequest ? 'include' : 'omit',
+      signal: options.signal,
+      keepalive: options.keepalive,
+      body: multipart ? (options.body as FormData) : JSON.stringify(options.body),
+    })
   }
 
   async function fail(response: Response, path: string): Promise<never> {
@@ -137,10 +158,10 @@ function createApi(namespace: string, storageKey: string) {
     if (tokens !== previous) return Promise.resolve(tokens)
     if (!refreshing) {
       const owner = generation
-      const renew = async () => {
+      const renew = async (signal: AbortSignal) => {
         if (owner !== generation) return null
         if (tokens !== previous) return tokens
-        const result = await send('/auth/refresh', { method: 'POST', body: {} })
+        const result = await send('/auth/refresh', { method: 'POST', body: {}, signal })
         if (owner !== generation) return null
         if (result.status === 401 || result.status === 403) {
           if (previous && tokens === previous) set(null)
@@ -153,7 +174,9 @@ function createApi(namespace: string, storageKey: string) {
         return tokens
       }
       // The server rotates the cookie on every refresh, including across tabs.
-      const task = navigator.locks ? navigator.locks.request(storageKey, renew) : renew()
+      const task = withDeadline({}, signal => navigator.locks
+        ? navigator.locks.request(storageKey, { signal }, () => renew(signal))
+        : renew(signal))
       refreshing = task.finally(() => {
         if (owner === generation) refreshing = undefined
       })
@@ -161,7 +184,7 @@ function createApi(namespace: string, storageKey: string) {
     return refreshing
   }
 
-  async function response(owner: number, path: string, options: Options = {}) {
+  async function response(owner: number, path: string, options: Options) {
     const previous = options.anonymous ? null : tokens
     let result = await send(path, options, previous?.access_token)
     ensureCurrent(owner, options.signal)
@@ -173,6 +196,16 @@ function createApi(namespace: string, storageKey: string) {
     }
     if (!result.ok) return fail(result, path)
     return result
+  }
+
+  function read<T>(path: string, options: Options, decode: (result: Response) => Promise<T>) {
+    const owner = generation
+    return withDeadline(options, async signal => {
+      const result = await response(owner, path, { ...options, signal })
+      const data = await decode(result)
+      ensureCurrent(owner, signal)
+      return data
+    })
   }
 
   return {
@@ -188,24 +221,14 @@ function createApi(namespace: string, storageKey: string) {
         listeners.delete(listener)
       }
     },
-    async getJson<T>(path: string, options?: Options): Promise<T> {
-      const owner = generation
-      const result = await response(owner, path, options)
-      const data = result.status === 204 ? undefined : await result.json()
-      ensureCurrent(owner, options?.signal)
-      return data as T
+    getJson<T>(path: string, options: Options = {}): Promise<T> {
+      return read(path, options, async result => result.status === 204 ? undefined : result.json())
     },
     blob(path: string, retry = false) {
       // Only coalesce concurrent reads. The server controls storage and revalidation.
       const pending = pendingImages.get(path)
       if (pending) return pending
-      const owner = generation
-      const request = response(owner, path, { cache: retry ? 'no-store' : 'default' })
-        .then((result) => result.blob())
-        .then((blob) => {
-          ensureCurrent(owner)
-          return blob
-        })
+      const request = read(path, { cache: retry ? 'no-store' : 'default' }, result => result.blob())
         .finally(() => {
           if (pendingImages.get(path) === request) pendingImages.delete(path)
         })
@@ -214,7 +237,7 @@ function createApi(namespace: string, storageKey: string) {
     },
     async login(path: string, body: unknown) {
       const owner = generation
-      const next = await readSession(await response(owner, path, { method: 'POST', body, anonymous: true }))
+      const next = await read(path, { method: 'POST', body, anonymous: true }, readSession)
       ensureCurrent(owner)
       set(next)
       channel?.postMessage('login')

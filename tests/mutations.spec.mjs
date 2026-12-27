@@ -33,6 +33,36 @@ test('禁用用户时连接中断，关闭弹窗也会重新查询，不重发�
   expect(reads).toBe(2)
 })
 
+test('响应头成功但响应正文中断，写入仍需先核对', async ({ page }) => {
+  await page.addInitScript(() => {
+    const request = window.fetch
+    window.fetch = async (url, options) => {
+      const response = await request(url, options)
+      if (String(url).endsWith('/disable')) {
+        response.json = async () => { throw new TypeError('Failed to fetch') }
+      }
+      return response
+    }
+  })
+  let writes = 0
+  await routes(page, (route, path, method) => {
+    if (method === 'POST') {
+      writes++
+      return route.fulfill({ json: { status: 'DISABLED' } })
+    }
+    return route.fulfill({ json: [{ id: '77', username: 'tester', status: writes ? 'DISABLED' : 'ACTIVE' }] })
+  })
+  await page.goto('/admin/users')
+  await button(page, '禁用').click()
+  await page.getByLabel('原因').fill('测试原因')
+  await button(page, '确认禁用').click()
+  await expect(page.getByRole('alert')).toContainText('无法确认')
+  await expect(button(page, '确认禁用')).toBeDisabled()
+  await button(page, '核对最新状态').click()
+  await expect(button(page, '恢复')).toBeVisible()
+  expect(writes).toBe(1)
+})
+
 test('角色授权冲突后查询并呈现实际角色，不重复赋权', async ({ page }) => {
   let writes = 0
   await routes(page, (route, path, method) => {
