@@ -45,23 +45,36 @@ function createApi(namespace: string, storageKey: string) {
 
   const pendingImages = new Map<string, Promise<Blob>>()
   let tokens: Tokens | null = null
+  // Renewal keeps the session. Login and logout invalidate every outstanding operation.
+  let generation = 0
   let refreshing: Promise<Tokens | null> | undefined
   const listeners = new Set<() => void>()
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(storageKey) : null
 
   function update(value: Tokens | null) {
-    pendingImages.clear()
     tokens = value
     listeners.forEach((listener) => listener())
   }
 
-  function set(value: Tokens | null) {
+  function changeSession(value: Tokens | null) {
+    generation++
+    refreshing = undefined
+    pendingImages.clear()
     update(value)
+  }
+
+  function ensureCurrent(owner: number, signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    if (owner !== generation) throw new DOMException('登录状态已改变，请重新核对。', 'AbortError')
+  }
+
+  function set(value: Tokens | null) {
+    changeSession(value)
     if (!value) channel?.postMessage('logout')
   }
 
   channel?.addEventListener('message', ({ data }) => {
-    if (data === 'logout') update(null)
+    if (data === 'logout' || data === 'login') changeSession(null)
     if (data === 'login') window.location.reload()
   })
 
@@ -116,34 +129,40 @@ function createApi(namespace: string, storageKey: string) {
   function refresh(previous: Tokens | null) {
     if (tokens !== previous) return Promise.resolve(tokens)
     if (!refreshing) {
+      const owner = generation
       const renew = async () => {
+        if (owner !== generation) return null
         if (tokens !== previous) return tokens
         const result = await send('/auth/refresh', { method: 'POST', body: {} })
+        if (owner !== generation) return null
         if (result.status === 401 || result.status === 403) {
           if (previous && tokens === previous) set(null)
           return null
         }
         if (!result.ok) return fail(result, '/auth/refresh')
         const renewed = await readSession(result)
+        if (owner !== generation) return null
         if (tokens === previous) update(renewed)
         return tokens
       }
       // The server rotates the cookie on every refresh, including across tabs.
       const task = navigator.locks ? navigator.locks.request(storageKey, renew) : renew()
       refreshing = task.finally(() => {
-        refreshing = undefined
+        if (owner === generation) refreshing = undefined
       })
     }
     return refreshing
   }
 
-  async function response(path: string, options: Options = {}) {
+  async function response(owner: number, path: string, options: Options = {}) {
     const previous = options.anonymous ? null : tokens
     let result = await send(path, options, previous?.access_token)
+    ensureCurrent(owner, options.signal)
     if (previous && result.status === 401) {
       const renewed = await refresh(previous)
-      options.signal?.throwIfAborted()
+      ensureCurrent(owner, options.signal)
       if (renewed) result = await send(path, options, renewed.access_token)
+      ensureCurrent(owner, options.signal)
     }
     if (!result.ok) return fail(result, path)
     return result
@@ -163,15 +182,23 @@ function createApi(namespace: string, storageKey: string) {
       }
     },
     async getJson<T>(path: string, options?: Options): Promise<T> {
-      const result = await response(path, options)
-      return result.status === 204 ? (undefined as T) : result.json()
+      const owner = generation
+      const result = await response(owner, path, options)
+      const data = result.status === 204 ? undefined : await result.json()
+      ensureCurrent(owner, options?.signal)
+      return data as T
     },
     blob(path: string) {
       // Only coalesce concurrent reads. The server controls storage and revalidation.
       const pending = pendingImages.get(path)
       if (pending) return pending
-      const request = response(path, { cache: 'default' })
+      const owner = generation
+      const request = response(owner, path, { cache: 'default' })
         .then((result) => result.blob())
+        .then((blob) => {
+          ensureCurrent(owner)
+          return blob
+        })
         .finally(() => {
           if (pendingImages.get(path) === request) pendingImages.delete(path)
         })
@@ -179,7 +206,9 @@ function createApi(namespace: string, storageKey: string) {
       return request
     },
     async login(path: string, body: unknown) {
-      const next = await readSession(await response(path, { method: 'POST', body, anonymous: true }))
+      const owner = generation
+      const next = await readSession(await response(owner, path, { method: 'POST', body, anonymous: true }))
+      ensureCurrent(owner)
       set(next)
       channel?.postMessage('login')
       return next

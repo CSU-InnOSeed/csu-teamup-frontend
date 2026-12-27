@@ -76,12 +76,14 @@ export function useResource<T>(path: string | null, api: Api = admin, poll = 0, 
     receivedAt?: number
   }>()
   const key = path ? active + ':' + path : ''
+  // Closing a protected resource must discard its data, even if the same URL reopens.
+  if (state && state.key !== key) setState(undefined)
   const reload = useCallback(() => setEpoch((value) => value + 1), [])
   useEffect(() => {
     if (!path) return
     let controller: AbortController | undefined
     const run = () => {
-      controller?.abort()
+      if (controller) return
       const request = new AbortController()
       controller = request
       const requestedAt = performance.now()
@@ -99,8 +101,8 @@ export function useResource<T>(path: string | null, api: Api = admin, poll = 0, 
             key,
             epoch,
             data: !denied && previous?.key === key ? previous.data : undefined,
-            requestedAt: previous?.requestedAt,
-            receivedAt: previous?.receivedAt,
+            requestedAt: !denied && previous?.key === key ? previous.requestedAt : undefined,
+            receivedAt: !denied && previous?.key === key ? previous.receivedAt : undefined,
             error,
           }))
         })
@@ -108,14 +110,12 @@ export function useResource<T>(path: string | null, api: Api = admin, poll = 0, 
           if (controller === request) controller = undefined
         })
     }
-    // A single tab switch can fire both events. Keep the pending read alive.
+    // Polling and both foreground events must share the same pending read.
     const visible = () => {
-      if (!document.hidden && !controller) run()
+      if (!document.hidden) run()
     }
     run()
-    const timer = poll ? window.setInterval(() => {
-      if (!document.hidden) run()
-    }, poll) : undefined
+    const timer = poll ? window.setInterval(visible, poll) : undefined
     if (poll) document.addEventListener('visibilitychange', visible)
     if (poll) window.addEventListener('focus', visible)
     return () => {
