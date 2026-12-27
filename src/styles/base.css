@@ -8,8 +8,8 @@
   --blue-dark: #2347ca;
   --blue-soft: #eaf0ff;
   --ink: #172135;
-  --muted: #596980;
-  --line: #e2e9f2;
+  --muted: #52647c;
+  --line: #dce4ee;
   --paper: #f3f6fb;
   --green: #137a58;
   --orange: #915311;
@@ -22,7 +22,36 @@
 }
 body {
   margin: 0;
-  min-width: 320px;
+  text-underline-offset: .18em;
+}
+::selection {
+  color: var(--ink);
+  background: #ccddff;
+}
+html {
+  scrollbar-color: #aab9ce transparent;
+  accent-color: var(--blue);
+  caret-color: var(--blue-dark);
+}
+.sr-only,
+.skip-main:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.skip-main:focus {
+  position: fixed;
+  inset: 8px auto auto 8px;
+  z-index: 5;
+  background: white;
+  color: var(--blue-dark);
+  padding: 12px;
+  border-radius: 8px;
 }
 a {
   color: inherit;
@@ -44,6 +73,17 @@ button {
 button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #637187;
+  opacity: 1;
+}
+:is(button, a, .spread, .inline) svg {
+  flex: none;
+}
+:is(.spread, .inline, .stack, .form-grid, .panel) > * {
+  min-width: 0;
 }
 button:focus-visible,
 a:focus-visible,
@@ -107,7 +147,6 @@ legend {
   height: 1.75em;
   flex: none;
 }
-.heading,
 .spread {
   display: flex;
   align-items: center;
@@ -125,21 +164,24 @@ legend {
 .page {
   padding: 0 16px 24px;
 }
-.stack {
+.stack,
+.panel.stack {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 .panel {
   display: block;
   background: white;
-  border-radius: 17px;
-  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(14px, 1.5vw, 22px);
   overflow-wrap: anywhere;
 }
 .panel > h2 {
   margin-bottom: 12px;
 }
-.panel p + p {
+.panel:not(.stack, .feedback-content) p + p {
   margin-top: 9px;
 }
 .button,
@@ -166,7 +208,7 @@ button.action {
   justify-content: center;
   gap: 6px;
   padding: 8px 15px;
-  border-radius: 11px;
+  border-radius: 9px;
   background: var(--blue-soft);
   color: var(--blue-dark);
   font-weight: 600;
@@ -199,8 +241,16 @@ button.danger {
 }
 .link-button.accent {
   color: var(--blue-dark);
-  border: 1px solid color-mix(in srgb, currentColor 54%, transparent);
-  border-radius: 9px;
+  border-radius: 8px;
+  padding-inline: 10px;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .link-button:not(:disabled):hover {
+    background: var(--blue-soft);
+    color: var(--blue-dark);
+    border-radius: 8px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .button,

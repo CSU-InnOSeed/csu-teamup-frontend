@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useResource } from '../../shared/hooks'
 import { contactNames, type RecruitInput } from '../../shared/model'
@@ -8,7 +8,7 @@ import { Section } from '../../shared/ui/Layout'
 import { SecureImage } from '../../shared/ui/Media'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
 import { TeamFacts } from '../recruitment/TeamFacts'
-import { AdminTitle } from './components'
+import { AdminTitle, BackToList } from './components'
 
 type AdminRecruitment = Omit<RecruitInput, 'contacts'> & {
   id: string
@@ -19,7 +19,6 @@ type AdminRecruitment = Omit<RecruitInput, 'contacts'> & {
   owner_id: string
 }
 export function RecruitmentReview() {
-  const location = useLocation()
   const { id } = useParams()
   const base = '/recruitments/' + id
   const state = useResource<{
@@ -35,9 +34,7 @@ export function RecruitmentReview() {
   return (
     <>
       <AdminTitle title="招募内容巡检">
-        <Link className="button" to={{ pathname: '/admin/recruitments', search: location.search }}>
-          返回列表
-        </Link>
+        <BackToList />
       </AdminTitle>
       <Failure error={state.error} retry={state.reload} />
       {state.loading && <Skeleton />}

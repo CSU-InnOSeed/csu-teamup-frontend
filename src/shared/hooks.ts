@@ -10,29 +10,14 @@ export function usePageTransition<T extends HTMLElement>(pathname: string) {
     if (previousPath.current === pathname) return
     previousPath.current = pathname
 
+    const root = page.current
+    if (!root) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    root.focus({ preventScroll: true })
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (preference.matches) return
-
-    const root = page.current
-    // 固定在视口上的操作栏不能跟着位移，否则过渡期间会跳到页面底部；
-    // 只让常规内容轻微上移，整页连同固定栏一起淡入。
-    const content = Array.from(root?.children ?? []).filter(
-      (child): child is HTMLElement =>
-        child instanceof HTMLElement && !child.matches('.bottom-actions, .recruitment-page'),
-    )
-    const timing: KeyframeAnimationOptions = {
-      duration: 220,
-      easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
-    }
-    const animations = [
-      root?.animate([{ opacity: 0.7 }, { opacity: 1 }], timing),
-      ...content.map((child) =>
-        child.animate([{ transform: 'translateY(5px)' }, { transform: 'translateY(0)' }], timing),
-      ),
-    ].filter((animation): animation is Animation => Boolean(animation))
-
-    if (!animations.length) return
-    const stop = () => animations.forEach((animation) => animation.cancel())
+    const animation = root.animate([{ opacity: 0.8 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' })
+    const stop = () => animation.cancel()
     preference.addEventListener('change', stop)
     return () => {
       stop()

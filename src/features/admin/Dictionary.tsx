@@ -7,7 +7,7 @@ import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { Pager } from '../../shared/ui/Pager'
-import { AdminTitle, Table } from './components'
+import { AdminTitle, RecordCell, StatusBadge, Table } from './components'
 
 type DictionaryKind = 'cities' | 'schools' | 'campuses' | 'categories'
 const dictionaries: Record<DictionaryKind, string> = {
@@ -47,7 +47,7 @@ export function Dictionary() {
           </button>
         )}
       </AdminTitle>
-      <Section>
+      <Section className="list-panel">
         <div className="admin-filter">
           <Field label="字典">
             <select
@@ -103,15 +103,21 @@ export function Dictionary() {
         {path && entries.data?.length === 0 && <Empty title="暂无字典记录" />}
         {kind === 'campuses' && !school && <Empty title="请选择学校查看校区" />}
         {!!rows?.length && (
-          <Table headings={['名称', ...(kind === 'campuses' ? ['归属城市'] : []), '状态', '操作']}>
+          <Table records="dictionary" caption={dictionaries[kind]} headings={['名称', ...(kind === 'campuses' ? ['归属城市'] : []), '状态', '操作']}>
             {rows.map((entry) => (
               <tr key={entry.id || entry.code}>
-                <td>{entry.name}</td>
+                <RecordCell field="name" label="名称">{entry.name}</RecordCell>
                 {kind === 'campuses' && (
-                  <td>{cities.data?.find((city) => city.id === entry.city_id)?.name || entry.city_id}</td>
+                  <RecordCell field="city" label="归属城市">
+                    {cities.data?.find(city => city.id === entry.city_id)?.name || entry.city_id}
+                  </RecordCell>
                 )}
-                <td>{entry.enabled ? '已启用' : '已停用'}</td>
-                <td>
+                <RecordCell field="status" label="状态">
+                  <StatusBadge status={entry.enabled ? 'ACTIVE' : 'DISABLED'}>
+                    {entry.enabled ? '已启用' : '已停用'}
+                  </StatusBadge>
+                </RecordCell>
+                <td className="record-actions">
                   <button className="link-button accent" onClick={() => setEdit(entry)}>
                     编辑
                   </button>

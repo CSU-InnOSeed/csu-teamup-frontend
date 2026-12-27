@@ -1,16 +1,15 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { FeedbackContent, type FeedbackDetail } from '../feedback/FeedbackContent'
-import { AdminTitle } from './components'
+import { AdminTitle, BackToList } from './components'
 import { ReviewResult } from './ReviewResult'
 import { useReview } from './useReview'
 
 export function FeedbackReview() {
   const { id } = useParams()
-  const { search } = useLocation()
   const path = '/feedback/' + id
   const state = useReview<FeedbackDetail>(path, item => item.status)
   const [reply, setReply] = useState('')
@@ -18,7 +17,7 @@ export function FeedbackReview() {
   return (
     <>
       <AdminTitle title="反馈详情">
-        <Link className="button" to={{ pathname: '/admin/feedback', search }}>返回列表</Link>
+        <BackToList />
       </AdminTitle>
       <ReviewResult kind="feedback" {...state.result} />
       {state.data && (

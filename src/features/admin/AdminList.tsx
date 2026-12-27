@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useEntries, useResource } from '../../shared/hooks'
 import { categoryNames } from '../../shared/model'
@@ -9,25 +9,18 @@ import { Section } from '../../shared/ui/Layout'
 import { Pager } from '../../shared/ui/Pager'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
 import { SuggestionReview } from './SuggestionReview'
-import { nav } from './navigation'
+import { sectionTitle } from './navigation'
 import { CreateAdmin } from './AdminRoles'
-import { AdminTitle, Table } from './components'
-import { cell, listConfig, type ListKind, type ListRow } from './listConfig'
+import { AdminTitle } from './components'
+import { listConfig, type ListKind, type ListRow } from './listConfig'
 import { listFilters, listPath, pageSize } from './listQuery'
+import { Icon } from '../../shared/ui/Icon'
+import { ListTable } from './ListTable'
+import type { RowAction } from './rowActions'
 
-type RowAction = {
-  path: string
-  label: string
-  required?: boolean
-  property?: string
-  method?: string
-  body?: unknown
-  target?: string
-}
 export function AdminList({ kind }: { kind: ListKind }) {
-  const [openedAt] = useState(() => Date.now())
   const config = listConfig[kind]
-  const title = nav.find(([path]) => path === kind)?.[1] || '清理任务'
+  const title = sectionTitle(kind)
   const [search, setSearch] = useSearchParams()
   const filters = listFilters(kind, search)
   const { status, offset, myAudit, keys, params } = filters
@@ -64,45 +57,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
         ? item.recruitment
         : (item as ListRow),
     )
-  const detail = ['verification-requests', 'recruitments', 'reports', 'feedback', 'admins'].includes(kind)
-  function actions(row: ListRow): RowAction[] {
-    const base = '/' + kind + '/' + row.id
-    if (kind === 'users')
-      return [
-        ...(row.status === 'ACTIVE'
-          ? [
-              ...(row.pending_username && row.username_request_id
-                ? ['approve', 'reject'].map((decision) => ({
-                    path: base + '/username-review',
-                    label: (decision === 'approve' ? '通过' : '驳回') + '改名为「' + row.pending_username + '」',
-                    body: { request_id: row.username_request_id, decision },
-                  }))
-                : []),
-              { path: base + '/disable', label: '禁用', required: true },
-              { path: base + '/revoke-sessions', label: '撤销会话' },
-            ]
-          : []),
-        ...(row.status === 'DISABLED' ? [{ path: base + '/restore', label: '恢复' }] : []),
-        ...(row.status === 'DELETION_PENDING'
-          ? [{ path: base + '/complete-deletion', label: '标记完成注销' }]
-          : []),
-      ]
-    if (kind === 'appeals')
-      return row.status === 'RESOLVED'
-        ? []
-        : [{ path: base + '/resolve', label: '填写结论', property: 'resolution', required: true }]
-    if (kind === 'jobs') return [{ path: '/jobs/assets/' + row.id + '/retry', label: '重试清理', body: {} }]
-    if (kind === 'admins')
-      return [
-        {
-          path: base,
-          label: row.status === 'ACTIVE' ? '停用' : '启用',
-          method: 'PATCH',
-          body: { enabled: row.status !== 'ACTIVE' },
-        },
-      ]
-    return []
-  }
+  const busy = state.loading || state.refreshing
   return (
     <>
       <AdminTitle title={title}>
@@ -112,9 +67,9 @@ export function AdminList({ kind }: { kind: ListKind }) {
           </button>
         )}
       </AdminTitle>
-      <Section>
+      <Section className="list-panel">
         <form
-          className="admin-filter"
+          className="admin-filter" aria-label={title + '筛选'}
           key={search.toString()}
           onSubmit={(event) => {
             event.preventDefault()
@@ -171,8 +126,8 @@ export function AdminList({ kind }: { kind: ListKind }) {
                   ))}
                 </select>
               </Field>
-              <button className="button" disabled={state.loading || state.refreshing}>
-                {state.loading || state.refreshing ? '查询中…' : '查询'}
+              <button className="button" disabled={busy}>
+                {busy ? '查询中…' : '查询'}
               </button>
             </>
           )}
@@ -200,8 +155,8 @@ export function AdminList({ kind }: { kind: ListKind }) {
               <Field label="动作">
                 <input defaultValue={params.action} name="action" />
               </Field>
-              <button className="button" disabled={state.loading || state.refreshing}>
-                {state.loading || state.refreshing ? '查询中…' : '查询'}
+              <button className="button" disabled={busy}>
+                {busy ? '查询中…' : '查询'}
               </button>
             </>
           )}
@@ -215,10 +170,15 @@ export function AdminList({ kind }: { kind: ListKind }) {
             </button>
           )}
           {!keys.length && (
-            <button type="button" className="button" disabled={state.loading || state.refreshing} onClick={state.reload}>
-              {state.loading || state.refreshing ? '刷新中…' : '刷新'}
+            <button type="button" className="button" disabled={busy} onClick={state.reload}>
+              <Icon name="refresh" size={16} />{busy ? '刷新中…' : '刷新'}
             </button>
           )}
+          <small role="status" className="list-count">
+            {!state.error && state.data && rows.length > 0 && (
+              <>第 {offset + 1}–{offset + rows.length} 条{kind === 'feedback' && ' · 每 30 秒更新'}</>
+            )}
+          </small>
         </form>
         {kind === 'recruitments' && (
           <Failure error={schools.error || cities.error} retry={() => { schools.reload(); cities.reload() }} />
@@ -230,72 +190,20 @@ export function AdminList({ kind }: { kind: ListKind }) {
         )}
         <Failure error={state.error} retry={state.reload} />
         {state.loading && <Skeleton count={1} />}
-        {!state.error && state.data && !rows.length && <Empty title="暂无符合条件的记录" />}
+        {!state.error && state.data && !rows.length && (
+          <Empty
+            title="暂无符合条件的记录"
+            action={offset ? <button className="button" onClick={() => setOffset(0)}>回到第一页</button> : undefined}
+          />
+        )}
         {!state.error && rows.length > 0 && (
-          <Table
-            headings={[...config.fields.map(([, caption]) => caption), ...(kind === 'audit' ? [] : ['操作'])]}
-          >
-            {rows.map((row, position) => (
-              <tr
-                key={row.id}
-                className={
-                  kind === 'verification-requests' &&
-                  row.status === 'PENDING' &&
-                  openedAt - Date.parse(String(row.created_at)) > 86400000
-                    ? 'overdue'
-                    : ''
-                }
-              >
-                {config.fields.map(([key]) => (
-                  <td key={key}>{cell(key, row[key], kind)}</td>
-                ))}
-                {kind !== 'audit' && (
-                  <td>
-                    <div className="inline wrap">
-                      {kind === 'school-suggestions' && row.status === 'OPEN' && (
-                        <button
-                          className="link-button accent"
-                          disabled={state.refreshing}
-                          onClick={() => {
-                            setNotice('')
-                            setSuggestion(row)
-                          }}
-                        >
-                          处理补录
-                        </button>
-                      )}
-                      {detail && (
-                        <Link
-                          className="link-button accent"
-                          state={{ reviewPosition: position }}
-                          to={{ pathname: '/admin/' + kind + '/' + row.id, search: search.toString() }}
-                        >
-                          查看
-                        </Link>
-                      )}
-                      {actions(row).map((item) => (
-                        <button
-                          disabled={state.refreshing}
-                          key={item.path + item.label}
-                          className="link-button accent"
-                          onClick={() => {
-                            setNotice('')
-                            setChoice({
-                              ...item,
-                              target:
-                                String(row.username || row.nickname || title) + '（编号 ' + row.id + '）',
-                            })
-                          }}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </Table>
+          <ListTable
+            kind={kind}
+            rows={rows}
+            disabled={busy}
+            onChoose={value => { setNotice(''); setChoice(value) }}
+            onSuggest={row => { setNotice(''); setSuggestion(row) }}
+          />
         )}
         <Pager
           offset={offset}

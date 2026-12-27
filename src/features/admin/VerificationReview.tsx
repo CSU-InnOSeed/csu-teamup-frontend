@@ -1,6 +1,6 @@
 import { verificationReason } from '../../shared/errorMessages'
 import { type FormEvent, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { verificationStatusNames } from '../../shared/model'
 import { Failure } from '../../shared/ui/Feedback'
@@ -9,7 +9,7 @@ import { Section } from '../../shared/ui/Layout'
 import { SecureImage } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { When } from '../../shared/ui/When'
-import { AdminTitle } from './components'
+import { AdminTitle, BackToList, StatusBadge } from './components'
 import { ReviewResult } from './ReviewResult'
 import { useReview } from './useReview'
 
@@ -37,7 +37,6 @@ const cardActions = { keep: '保留原值', set: '更正日期', clear: '清空�
 type CardAction = keyof typeof cardActions
 
 export function VerificationReview() {
-  const location = useLocation()
   const { id } = useParams()
   const base = '/verification-requests/' + id
   const source = useReview<ReviewData>(base, item => item.verification.status)
@@ -106,18 +105,16 @@ export function VerificationReview() {
   return (
     <>
       <AdminTitle title="校园认证审核">
-        <Link className="button" to={{ pathname: '/admin/verification-requests', search: location.search }}>
-          返回列表
-        </Link>
+        <BackToList />
       </AdminTitle>
       <ReviewResult kind="verification-requests" {...source.result} />
       {data && (
         <Section className="stack">
           <div className="spread">
             <h2>申请单 {data.verification.id}</h2>
-            <span className="badge">
+            <StatusBadge status={data.verification.status}>
               {verificationStatusNames[data.verification.status] || data.verification.status}
-            </span>
+            </StatusBadge>
           </div>
           <p>申请人昵称：{data.applicant_nickname || '—'}</p>
           <p>

@@ -1,12 +1,46 @@
+import { useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction } from '../../shared/hooks'
 import { BrandMark } from '../../shared/ui/BrandMark'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
+import { Icon } from '../../shared/ui/Icon'
 import { Section } from '../../shared/ui/Layout'
 
 const studentURL = import.meta.env.VITE_STUDENT_URL || (import.meta.env.DEV ? 'http://localhost:5173/' : '/')
+
+function PasswordField({ label, name, newPassword = false }: { label: string; name: string; newPassword?: boolean }) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const [caps, setCaps] = useState(false)
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}<b aria-hidden="true"> *</b></label>
+      <div className="password-input">
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          name={name}
+          autoComplete={newPassword ? 'new-password' : 'current-password'}
+          required
+          minLength={name === 'new_password' ? 12 : undefined}
+          maxLength={newPassword ? 72 : undefined}
+          onKeyUp={event => setCaps(event.getModifierState('CapsLock'))}
+          onBlur={() => setCaps(false)}
+        />
+        <button
+          type="button" className="link-button" onClick={() => setVisible(value => !value)}
+          aria-controls={id} title={(visible ? '隐藏' : '显示') + label}
+        >
+          <Icon name={visible ? 'eye-off' : 'eye'} size={18} />
+          <span className="sr-only">{visible ? '隐藏' : '显示'}{label}</span>
+        </button>
+      </div>
+      {caps && <small role="status">大写锁定已开启</small>}
+    </div>
+  )
+}
 
 export function AdminLogin() {
   const action = useAction()
@@ -28,15 +62,13 @@ export function AdminLogin() {
           <Field label="管理员账号" required>
             <input name="username" autoComplete="username" required maxLength={64} />
           </Field>
-          <Field label="密码" required>
-            <input name="password" type="password" autoComplete="current-password" required />
-          </Field>
+          <PasswordField label="密码" name="password" />
           <Failure error={action.error} />
           <button className="button primary" disabled={action.busy}>
-            登录后台
+            {action.busy ? '登录中…' : '登录后台'}
           </button>
           <a className="link-button" href={studentURL}>
-            返回学生端
+            <Icon name="back" size={16} />返回学生端
           </a>
         </form>
       </Section>
@@ -47,9 +79,9 @@ export function AdminPassword({ first }: { first?: boolean }) {
   const navigate = useNavigate()
   const action = useAction()
   const form = (
-    <Section>
+    <Section className="admin-password">
       {first && <h1 className="admin-brand"><BrandMark /><span>运营后台</span></h1>}
-      <h2>{first ? '首次登录，请更换初始密码' : '修改密码'}</h2>
+      {first ? <h2>首次登录，请更换初始密码</h2> : <h1>修改密码</h1>}
       <form
         className="form-grid"
         onSubmit={(e) => {

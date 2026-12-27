@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { admin } from '../../shared/api'
-import { useAction, useAdminSession, usePageTransition } from '../../shared/hooks'
-import { Failure, Skeleton } from '../../shared/ui/Feedback'
-import { BrandMark } from '../../shared/ui/BrandMark'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { useAdminSession, usePageTransition } from '../../shared/hooks'
+import { Skeleton } from '../../shared/ui/Feedback'
+import { AdminNavigation } from './AdminNavigation'
 import { AdminLogin, AdminPassword } from './Auth'
-import { nav } from './navigation'
+import { sectionTitle } from './navigation'
 import './admin.css'
 
 const AdminList = lazy(() => import('./AdminList').then(m => ({ default: m.AdminList })))
@@ -20,11 +19,13 @@ const VerificationReview = lazy(() => import('./VerificationReview').then(m => (
 
 export default function Admin() {
   const session = useAdminSession()
+  const { pathname } = useLocation()
+  const title = !session ? '登录后台' : session.must_change_password ? '修改密码' : sectionTitle(pathname.split('/')[2] || '')
   useEffect(() => {
     const previous = document.title
-    document.title = '麓伴 · 运营后台'
+    document.title = title + ' · 麓伴运营后台'
     return () => { document.title = previous }
-  }, [])
+  }, [title])
   if (!session) return <AdminLogin />
   if (session.must_change_password) return <AdminPassword first />
   return (
@@ -64,41 +65,11 @@ export default function Admin() {
 function AdminLayout() {
   const { pathname } = useLocation()
   const page = usePageTransition<HTMLElement>(pathname)
-  const navigate = useNavigate()
-  const action = useAction()
   return (
     <div className="admin-shell">
-      <aside className="admin-sidebar">
-        <Link to="/admin" className="admin-brand">
-          <BrandMark />
-          <span>运营后台</span>
-        </Link>
-        <nav aria-label="运营导航">
-          {nav.map(([path, label]) => (
-            <NavLink key={path} end={!path} to={'/admin' + (path ? '/' + path : '')}>
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="admin-session">
-          <Link to="/admin/password">修改密码</Link>
-          <button
-            className="link-button"
-            disabled={action.busy}
-            onClick={() =>
-              void action.run(async () => {
-                await admin.getJson('/auth/logout', { method: 'POST' })
-                admin.set(null)
-                navigate('/admin', { replace: true })
-              })
-            }
-          >
-            退出
-          </button>
-        </div>
-        <Failure error={action.error} />
-      </aside>
-      <main ref={page} className="admin-main stack">
+      <a className="skip-main" href="#admin-main">跳到主要内容</a>
+      <AdminNavigation />
+      <main id="admin-main" tabIndex={-1} ref={page} className="admin-main stack">
         <Suspense fallback={<Skeleton />}>
           <Outlet key={pathname} />
         </Suspense>

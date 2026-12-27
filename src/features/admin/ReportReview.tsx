@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useResource } from '../../shared/hooks'
 import { contactNames, dateLabel, type Contact } from '../../shared/model'
@@ -8,13 +8,12 @@ import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { SecureImage } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
-import { AdminTitle } from './components'
+import { AdminTitle, BackToList, StatusBadge } from './components'
 import { cell, type ListRow } from './listConfig'
 import { ReviewResult } from './ReviewResult'
 import { useReview } from './useReview'
 
 export function ReportReview() {
-  const location = useLocation()
   const { id } = useParams()
   const base = '/reports/' + id
   const state = useReview<{ report: ListRow; asset_ids: string[] }>(base, data => String(data.report.status))
@@ -35,16 +34,14 @@ export function ReportReview() {
   return (
     <>
       <AdminTitle title="举报工单详情">
-        <Link className="button" to={{ pathname: '/admin/reports', search: location.search }}>
-          返回列表
-        </Link>
+        <BackToList />
       </AdminTitle>
       <ReviewResult kind="reports" {...state.result} />
       {item && (
         <Section className="stack">
           <div className="spread">
             <h2>工单 {item.id}</h2>
-            <span className="badge">{cell('status', item.status, 'reports')}</span>
+            <StatusBadge status={String(item.status)}>{cell('status', item.status, 'reports')}</StatusBadge>
           </div>
           <p>
             举报理由 {cell('reason', item.reason, 'reports')} ·{' '}

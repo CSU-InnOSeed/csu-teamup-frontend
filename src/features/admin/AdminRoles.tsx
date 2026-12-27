@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
-import { AdminTitle, Table } from './components'
+import { AdminTitle, BackToList, RecordCell, Table } from './components'
 
 export function CreateAdmin({ close, done }: { close: () => void; done: () => void }) {
   const action = useAction()
@@ -46,7 +46,6 @@ export function CreateAdmin({ close, done }: { close: () => void; done: () => vo
 }
 
 export function AdminRoles() {
-  const location = useLocation()
   const [change, setChange] = useState<{ role: string; revoke: boolean }>()
   const [notice, setNotice] = useState('')
   const { id } = useParams()
@@ -59,23 +58,21 @@ export function AdminRoles() {
   return (
     <>
       <AdminTitle title="管理员角色">
-        <Link className="button" to={{ pathname: '/admin/admins', search: location.search }}>
-          返回列表
-        </Link>
+        <BackToList />
       </AdminTitle>
       <Failure error={source.error} retry={source.reload} />
       {notice && <p className="banner" role="status">{notice}</p>}
       {source.loading && <Skeleton count={1} />}
       {source.data && (
         <Section>
-          <Table headings={['角色', '权限', '操作']}>
+          <Table records="roles" caption="管理员角色" headings={['角色', '权限', '操作']}>
             {Object.entries(source.data.definitions).map(([role, permissions]) => {
               const assigned = source.data?.assigned?.some((item) => item.role === role)
               return (
                 <tr key={role}>
-                  <td>{role}</td>
-                  <td>{permissions.join('、')}</td>
-                  <td>
+                  <RecordCell field="role" label="角色">{role}</RecordCell>
+                  <RecordCell field="permissions" label="权限">{permissions.join('、')}</RecordCell>
+                  <td className="record-actions">
                     <button
                       className={'button ' + (assigned ? 'danger' : '')}
                       disabled={action.busy || source.refreshing || !!source.error}

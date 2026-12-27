@@ -50,10 +50,11 @@
 }
 dialog {
   border: 0;
-  border-radius: 18px;
+  border-radius: 14px;
   padding: 0;
   width: min(calc(100% - 26px), 480px);
-  max-height: 85dvh;
+  max-height: min(92dvh, calc(100dvh - 24px));
+  overscroll-behavior: contain;
   color: var(--ink);
   box-shadow: 0 20px 90px #15234045;
 }
@@ -98,6 +99,22 @@ dialog::backdrop {
 }
 dialog > .panel {
   padding: 18px;
+  border: none;
+}
+dialog > .panel > .spread:first-child {
+  margin: -6px 0 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+dialog > .panel > .spread:first-child > .link-button {
+  flex-shrink: 0;
+  min-width: 44px;
+}
+dialog[data-closing] {
+  pointer-events: none;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 .team-requirements {
   background: var(--paper);

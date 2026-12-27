@@ -1,0 +1,211 @@
+.table-wrap {
+  overflow: auto;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 10px;
+  overscroll-behavior-inline: contain;
+}
+table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: .92rem;
+  line-height: 1.55;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+th, td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+th {
+  font-size: .87rem;
+  font-weight: 600;
+  background: var(--paper);
+  color: var(--muted);
+  white-space: nowrap;
+}
+td .button { white-space: nowrap; }
+.table-wrap:not(.records-wrap) table { min-width: 520px; }
+.admin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.admin-filter .field {
+  min-width: 130px;
+  max-width: min(100%, 250px);
+  margin: 0;
+}
+.admin-filter .field > span {
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 550;
+}
+.admin-filter .button { font-size: .92rem; }
+.list-count {
+  margin-left: auto;
+  line-height: 1.6;
+  padding-block: 12px;
+  color: var(--muted);
+}
+.list-count:empty { display: none; }
+.list-panel > .banner { margin-bottom: 14px; }
+.list-panel > .spread:last-child { margin-top: 16px; }
+.records-wrap {
+  container: records / inline-size;
+  overflow: visible;
+}
+.records-wrap:last-child { margin-bottom: 0; }
+.records-wrap th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+.records-wrap th:first-child { border-top-left-radius: 8px; }
+.records-wrap th:last-child { border-top-right-radius: 8px; }
+.records-wrap :is(th, td) { padding: 10px; }
+.records-wrap th { padding-block: 12px; }
+.records-wrap td { overflow-wrap: anywhere; }
+.records-wrap tr:last-child td { border-bottom: 0; }
+.records-wrap tr.overdue { background: #fffaf1; }
+.records-wrap tbody tr:is(:hover, :focus-within) {
+  background: #f2f6ff;
+}
+.record-label { display: none; }
+.record-actions .inline { gap: 2px; }
+.records-wrap .record-actions { padding-block: 5px; }
+.record-actions a,
+.record-actions button { font-size: .92rem; }
+.record-actions a { white-space: nowrap; }
+.records-wrap td[data-field="id"] { font-weight: 600; }
+.records-wrap td[data-field="applicant_nickname"] { max-width: 13em; }
+.records-wrap td[data-field="title"] { max-width: 23em; }
+.record-value time { display: inline-block; }
+.wait-warning {
+  display: block;
+  color: var(--orange);
+  line-height: 1.45;
+  font-size: .83rem;
+  font-weight: 550;
+}
+.feedback-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 34em;
+}
+@container records (width < 840px) {
+  .records-wrap table,
+  .records-wrap tbody { display: grid; }
+  .records-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .records-wrap tbody { gap: 10px; }
+  .records-wrap tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px clamp(10px, 3cqi, 16px) 14px;
+    row-gap: 7px;
+  }
+  .records-wrap tr:focus-within { border-color: #8ba4f7; }
+  .records-wrap tr.overdue { border-color: #eed8af; }
+  .records-wrap tr td {
+    grid-column: 1 / -1;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    max-width: none;
+  }
+  .record-label {
+    display: block;
+    color: var(--muted);
+    min-width: 5em;
+    flex: none;
+    font-size: .84rem;
+    font-weight: 400;
+  }
+  .record-value { min-width: 0; }
+  .records-wrap tr td:first-child {
+    grid-row: 1;
+    grid-column: 1 / 4;
+    font-weight: 600;
+    line-height: 1.5;
+    align-items: baseline;
+  }
+  .records-wrap tr td:first-child .record-label { min-width: 0; }
+  .records-wrap td:is([data-field="name"], [data-field="title"], [data-field="role"]) .record-label { display: none; }
+  .records-wrap .record-actions .inline { gap: 6px; }
+  .records-wrap .record-actions:has(.muted:only-child) { display: none; }
+  .records-wrap .record-actions:not(:has(.muted:only-child)) {
+    padding: 0;
+    justify-content: flex-start;
+  }
+  .records-wrap table:not([data-kind="users"], [data-kind="admins"], [data-kind="appeals"], [data-kind="jobs"], [data-kind="roles"], [data-kind="school-suggestions"]) .record-actions {
+    grid-row: 1;
+    grid-column: 4;
+    justify-content: flex-end;
+  }
+  .record-actions a, .record-actions button { background: var(--blue-soft); }
+  .record-actions .link-button { padding-inline: 7px; min-width: 48px; gap: 2px; }
+  .records-wrap table:is([data-kind="verification-requests"], [data-kind="reports"], [data-kind="dictionary"]) tr td:first-child {
+    grid-column: 1 / 3;
+  }
+  .records-wrap table:is([data-kind="verification-requests"], [data-kind="reports"], [data-kind="dictionary"]) td[data-field="status"] {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .records-wrap td[data-field="status"] .badge { padding: 4px 8px; }
+  .records-wrap table:is([data-kind="verification-requests"], [data-kind="reports"], [data-kind="dictionary"]) td[data-field="status"] .record-label {
+    display: none;
+  }
+  .records-wrap table[data-kind="verification-requests"] td:is([data-field="created_at"], [data-field="review_by"]) {
+    grid-column: span 2;
+    display: grid;
+    align-self: start;
+    gap: 1px;
+    padding-top: 4px;
+    font-size: .87rem;
+  }
+  .records-wrap td[data-field="applicant_nickname"],
+  .records-wrap td[data-field="title"] { max-width: none; }
+  .records-wrap .feedback-summary { -webkit-line-clamp: 3; }
+}
+@container records (540px <= width < 840px) {
+  .records-wrap tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .records-wrap tr { align-content: start; }
+}
+@media (max-width: 940px) {
+  .list-panel {
+    border: none;
+    background: transparent;
+    padding: 0;
+  }
+  .list-panel .admin-filter {
+    align-items: flex-end;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .list-panel .admin-filter .field { flex: 1 1 132px; max-width: 100%; }
+  .list-count { padding: 0; }
+  .list-panel .empty { background: white; border-radius: 12px; }
+}
