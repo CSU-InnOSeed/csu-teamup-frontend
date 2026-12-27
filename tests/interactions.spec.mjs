@@ -13,6 +13,23 @@ async function mockAdmin(page, respond) {
   })
 }
 
+test('认证列表区分默认待审与显式全部，详情返回保留页码和筛选', async ({ page }) => {
+  const filters = []
+  await mockAdmin(page, (path, params) => {
+    if (path.endsWith('/42')) return { verification: { id: '42', status: 'PENDING' }, document: {} }
+    filters.push([params.get('status'), params.get('offset'), params.get('limit')])
+    return [{ id: '42', status: 'PENDING' }]
+  })
+  await page.goto('/admin/verification-requests?offset=21&status=unknown')
+  await expect(page.getByRole('link', { name: '查看' })).toBeVisible()
+  await page.goto('/admin/verification-requests?status=&offset=20')
+  await page.getByRole('link', { name: '查看' }).click()
+  await page.getByRole('link', { name: '返回列表' }).click()
+  await expect(page.getByLabel('状态')).toHaveValue('')
+  await expect(page.getByRole('link', { name: '查看' })).toBeVisible()
+  expect(filters).toEqual([['PENDING', '0', '21'], [null, '20', '21'], [null, '20', '21']])
+})
+
 test('招募切换状态同时应用学校、城市和分类，重置后清除条件', async ({ page }) => {
   await mockAdmin(page, path => {
     if (path === '/schools') return [{ id: '7', name: '测试学校' }]

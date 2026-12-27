@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { admin, query } from '../../shared/api'
+import { admin } from '../../shared/api'
 import { useEntries, useResource } from '../../shared/hooks'
 import { categoryNames } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
@@ -13,6 +13,7 @@ import { nav } from './navigation'
 import { CreateAdmin } from './AdminRoles'
 import { AdminTitle, Table } from './components'
 import { cell, listConfig, type ListKind, type ListRow } from './listConfig'
+import { listFilters, listPath, pageSize } from './listQuery'
 
 type RowAction = {
   path: string
@@ -28,17 +29,8 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const config = listConfig[kind]
   const title = nav.find(([path]) => path === kind)?.[1] || '清理任务'
   const [search, setSearch] = useSearchParams()
-  const selected = search.get('status')
-  const status = selected !== null && Object.hasOwn(config.statuses || {}, selected)
-    ? selected
-    : config.defaultStatus || ''
-  const pageStart = Number(search.get('offset'))
-  const offset = Number.isSafeInteger(pageStart) && pageStart > 0 && pageStart % 20 === 0 ? pageStart : 0
-  const myAudit = search.get('scope') !== 'all'
-  const keys = kind === 'recruitments'
-    ? ['category', 'school_id', 'city_id']
-    : kind === 'audit' ? ['object_id', 'action', ...(myAudit ? [] : ['actor_id'])] : []
-  const params = Object.fromEntries(keys.filter(key => search.get(key)).map(key => [key, search.get(key)!]))
+  const filters = listFilters(kind, search)
+  const { status, offset, myAudit, keys, params } = filters
   function readFilters(form: HTMLFormElement) {
     const data = new FormData(form)
     return Object.fromEntries(keys.map(key => [key, String(data.get(key) ?? params[key] ?? '').trim()]))
@@ -60,14 +52,13 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const [creating, setCreating] = useState(false)
   const cities = useEntries(kind === 'recruitments' ? '/cities' : null, admin)
   const schools = useEntries(kind === 'recruitments' ? '/schools' : null, admin)
-  const path = kind === 'jobs' ? '/jobs/assets' : kind === 'audit' && myAudit ? '/audit/mine' : '/' + kind
   const state = useResource<(ListRow | { recruitment: ListRow })[]>(
-    query(path, { status, offset, limit: 21, ...params }),
+    listPath(kind, filters),
     admin,
     kind === 'feedback' ? 30000 : 0,
   )
   const rows = (state.data || [])
-    .slice(0, 20)
+    .slice(0, pageSize)
     .map((item) =>
       'recruitment' in item && typeof item.recruitment === 'object' && item.recruitment
         ? item.recruitment
@@ -304,7 +295,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
         )}
         <Pager
           offset={offset}
-          hasNext={(state.data?.length || 0) > 20}
+          hasNext={(state.data?.length || 0) > pageSize}
           setOffset={(value) => {
             setNotice('')
             setOffset(value)
@@ -318,7 +309,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
           done={() => {
             setSuggestion(undefined)
             setNotice('已处理「' + suggestion.school + '」的补录申请，结果已发送给申请人。')
-            if (status === 'OPEN' && rows.length === 1 && offset) setOffset(offset - 20)
+            if (status === 'OPEN' && rows.length === 1 && offset) setOffset(offset - pageSize)
             else state.reload()
           }}
         />
@@ -340,7 +331,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
             const leavesFilter = (kind === 'appeals' && status === 'OPEN') ||
               (kind === 'users' && status && (choice.path.endsWith('/complete-deletion') ||
                 (status !== 'CURRENT' && /\/(disable|restore)$/.test(choice.path))))
-            if (leavesFilter && rows.length === 1 && offset) setOffset(offset - 20)
+            if (leavesFilter && rows.length === 1 && offset) setOffset(offset - pageSize)
             else state.reload()
           }}
         />
