@@ -22,6 +22,13 @@ export class ApiError extends Error {
   }
 }
 
+class TransportError extends Error {}
+
+export function needsRecheck(error: unknown) {
+  return error instanceof TransportError || error instanceof SyntaxError ||
+    (error instanceof ApiError && (error.status >= 500 || [401, 403, 404, 408, 409].includes(error.status)))
+}
+
 type Options = {
   method?: string
   body?: unknown
@@ -109,7 +116,7 @@ function createApi(namespace: string, storageKey: string) {
         : options.method && options.method !== 'GET'
           ? '连接中断，无法确认本次操作是否成功。请先查看最新状态，避免重复提交。'
           : '暂时无法连接服务器，请检查网络连接后重试。'
-      throw new Error(hint, { cause: error })
+      throw new TransportError(hint, { cause: error })
     }
   }
 

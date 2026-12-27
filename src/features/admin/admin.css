@@ -255,3 +255,15 @@
 }
 .qq-result { color: var(--blue-dark); }
 .review-mail [role=alert] { color: var(--red); }
+.policy-form .form-grid { max-width: 780px; }
+.policy-draft {
+  padding: 12px;
+  margin-block: 12px;
+  border-radius: 10px;
+  color: var(--orange);
+  background: #fff8ed;
+}
+.policy-draft summary { cursor: pointer; font-weight: 600; line-height: 1.6; }
+.policy-draft dl { color: var(--ink); margin-block: 6px; }
+.policy-draft .data-line { grid-template-columns: minmax(72px, 9em) minmax(0, 1fr); }
+.policy-draft .link-button { color: var(--blue-dark); }

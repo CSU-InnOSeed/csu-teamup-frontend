@@ -2,7 +2,7 @@ import { type ReactNode } from 'react'
 import { ApiError } from '../api'
 import { Icon } from './Icon'
 
-export function Failure({ error, retry }: { error?: Error; retry?: () => void }) {
+export function Failure({ error, retry, check }: { error?: Error; retry?: () => void; check?: () => void }) {
   if (!error) return null
   return (
     <div className="failure" role="alert">
@@ -15,9 +15,9 @@ export function Failure({ error, retry }: { error?: Error; retry?: () => void })
           </details>
         )}
       </div>
-      {retry && (
-        <button type="button" onClick={retry}>
-          重试
+      {(check || retry) && (
+        <button type="button" onClick={check || retry}>
+          {check ? '核对最新状态' : '重试'}
         </button>
       )}
     </div>

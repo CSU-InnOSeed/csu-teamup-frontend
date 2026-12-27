@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { admin, ApiError } from '../../shared/api'
+import { admin, ApiError, needsRecheck } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
 
 type Receipt = { message: string; previous: string; canContinue: boolean }
@@ -20,7 +20,7 @@ export function useReview<T>(path: string, statusOf: (item: T) => string) {
       await admin.getJson(url, { method: 'POST', body })
     } catch (error) {
       // A definite form error is safe to edit in place. Never replay an ambiguous write.
-      if (error instanceof ApiError && error.status < 500 && ![401, 403, 404, 408, 409].includes(error.status)) {
+      if (error instanceof ApiError && !needsRecheck(error)) {
         throw error
       }
       setUncertain(error instanceof Error ? error : new Error('无法确认本次处理结果。'))

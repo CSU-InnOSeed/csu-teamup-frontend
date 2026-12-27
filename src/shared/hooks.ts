@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ApiError, admin, type Api } from './api'
+import { ApiError, admin, needsRecheck, type Api } from './api'
 import { type Entry } from './model'
 
 export function usePageTransition<T extends HTMLElement>(pathname: string) {
@@ -159,6 +159,21 @@ export function useAction() {
   }
   const clear = () => setError(undefined)
   return { run, busy, error, clear }
+}
+
+// After an ambiguous write the only retry is a fresh read, including when closing a dialog.
+export function useMutation(reload: () => void) {
+  const action = useAction()
+  const check = needsRecheck(action.error) ? () => {
+    action.clear()
+    reload()
+  } : undefined
+  return {
+    ...action,
+    check,
+    disabled: action.busy || !!check,
+    run: (submit: () => Promise<void>) => check ? Promise.resolve() : action.run(submit),
+  }
 }
 
 export const useAdminSession = () => useSession(admin)

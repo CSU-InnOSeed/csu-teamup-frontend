@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { admin } from '../../shared/api'
-import { useAction } from '../../shared/hooks'
+import { useMutation } from '../../shared/hooks'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Modal } from '../../shared/ui/Modal'
@@ -8,18 +8,20 @@ import type { ListRow } from './listConfig'
 
 export function SuggestionReview({
   row,
+  reload,
   close,
   done,
 }: {
   row: ListRow
+  reload: () => void
   close: () => void
   done: () => void
 }) {
   const [mode, setMode] = useState('')
-  const action = useAction()
+  const action = useMutation(() => { close(); reload() })
   const add = mode === 'mapping'
   return (
-    <Modal title="处理学校补录" onClose={close} closeDisabled={action.busy}>
+    <Modal title="处理学校补录" onClose={action.check ?? close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(event) => {
@@ -47,7 +49,7 @@ export function SuggestionReview({
           <select
             required
             value={mode}
-            disabled={action.busy}
+            disabled={action.disabled}
             onChange={(e) => {
               action.clear()
               setMode(e.target.value)
@@ -62,16 +64,16 @@ export function SuggestionReview({
           <>
             <small>请核对官方名称。同名记录会直接复用，缺少的学校、城市或校区将新增并启用。</small>
             <Field label="学校全名" required>
-              <input name="school" required maxLength={100} defaultValue={String(row.school || '')} />
+              <input name="school" required disabled={action.disabled} maxLength={100} defaultValue={String(row.school || '')} />
             </Field>
             <Field label="校区全名" required>
-              <input name="campus" required maxLength={100} defaultValue={String(row.campus || '')} />
+              <input name="campus" required disabled={action.disabled} maxLength={100} defaultValue={String(row.campus || '')} />
             </Field>
             <Field label="校区所在城市" required>
-              <input name="city" required maxLength={100} defaultValue={String(row.city || '')} />
+              <input name="city" required disabled={action.disabled} maxLength={100} defaultValue={String(row.city || '')} />
             </Field>
             <label className="inline">
-              <input type="checkbox" required />
+              <input type="checkbox" required disabled={action.disabled} />
               已核对学校、校区及城市归属
             </label>
           </>
@@ -79,7 +81,7 @@ export function SuggestionReview({
         {mode === 'reply' && (
           <Field label="给申请人的回复" required>
             <textarea
-              name="resolution"
+              name="resolution" disabled={action.disabled}
               required
               rows={4}
               maxLength={300}
@@ -87,8 +89,8 @@ export function SuggestionReview({
             />
           </Field>
         )}
-        <Failure error={action.error} />
-        <button className="button primary" disabled={!mode || action.busy}>
+        <Failure error={action.error} check={action.check} />
+        <button className="button primary" disabled={!mode || action.disabled}>
           {!mode ? '确认处理' : add ? '确认补录并通知申请人' : '回复并结束申请'}
         </button>
       </form>

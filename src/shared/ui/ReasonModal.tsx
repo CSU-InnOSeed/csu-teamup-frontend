@@ -1,4 +1,4 @@
-import { useAction } from '../hooks'
+import { useMutation } from '../hooks'
 import { Failure } from './Feedback'
 import { Field } from './Field'
 import { Modal } from './Modal'
@@ -11,6 +11,7 @@ export function ReasonModal({
   maxLength = 300,
   close,
   submit,
+  reload,
 }: {
   title: string
   caption: string
@@ -18,11 +19,12 @@ export function ReasonModal({
   fieldLabel?: string | null
   maxLength?: number
   close: () => void
+  reload: () => void
   submit: (reason: string) => Promise<void>
 }) {
-  const action = useAction()
+  const action = useMutation(() => { close(); reload() })
   return (
-    <Modal title={title} onClose={close} closeDisabled={action.busy}>
+    <Modal title={title} onClose={action.check ?? close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(e) => {
@@ -36,12 +38,12 @@ export function ReasonModal({
       >
         {fieldLabel && (
           <Field label={required ? fieldLabel : fieldLabel + '（选填）'} required={required}>
-            <textarea name="reason" rows={3} required={required} maxLength={maxLength} />
+            <textarea name="reason" rows={3} disabled={action.disabled} required={required} maxLength={maxLength} />
           </Field>
         )}
-        <Failure error={action.error} />
-        <button className="button danger" disabled={action.busy}>
-          {caption}
+        <Failure error={action.error} check={action.check} />
+        <button className="button danger" disabled={action.disabled}>
+          {action.busy ? '提交中…' : caption}
         </button>
       </form>
     </Modal>

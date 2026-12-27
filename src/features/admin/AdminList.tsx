@@ -214,6 +214,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
       </Section>
       {suggestion && (
         <SuggestionReview
+          reload={state.reload}
           row={suggestion}
           close={() => setSuggestion(undefined)}
           done={() => {
@@ -226,6 +227,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
       )}
       {choice && (
         <ReasonModal
+          reload={state.reload}
           title={choice.label + ' · ' + choice.target}
           caption={'确认' + choice.label}
           fieldLabel={choice.body ? null : choice.property === 'resolution' ? '处理结论' : '原因'}

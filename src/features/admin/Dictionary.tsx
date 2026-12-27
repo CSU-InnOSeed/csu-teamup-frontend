@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { admin, query } from '../../shared/api'
-import { useAction, useEntries, useResource, useSchoolChoices, useSearchTerm } from '../../shared/hooks'
+import { useMutation, useEntries, useResource, useSchoolChoices, useSearchTerm } from '../../shared/hooks'
 import { type Category, type Entry } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
@@ -169,10 +169,10 @@ function EditDictionary({
     changed ? '/campuses/' + entry.id + '/impact' : null,
     admin,
   )
-  const action = useAction()
+  const action = useMutation(complete)
   const key = entry.id || entry.code
   return (
-    <Modal title={(key ? '编辑' : '新增') + dictionaries[kind]} onClose={close} closeDisabled={action.busy}>
+    <Modal title={(key ? '编辑' : '新增') + dictionaries[kind]} onClose={action.check ?? close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(e) => {
@@ -197,12 +197,12 @@ function EditDictionary({
         }}
       >
         <Field label="名称" required>
-          <input name="name" defaultValue={entry.name} required maxLength={100} />
+          <input name="name" disabled={action.disabled} defaultValue={entry.name} required maxLength={100} />
         </Field>
         {isCampus && (
           <Field label="归属城市" required>
             <select
-              value={city}
+              value={city} disabled={action.disabled}
               required
               onChange={(e) => {
                 setCity(e.target.value)
@@ -219,7 +219,7 @@ function EditDictionary({
           </Field>
         )}
         <label className="check-label">
-          <input name="enabled" type="checkbox" defaultChecked={entry.enabled} />
+          <input name="enabled" type="checkbox" disabled={action.disabled} defaultChecked={entry.enabled} />
           启用
         </label>
         {changed && (
@@ -228,17 +228,17 @@ function EditDictionary({
             {impact.loading && <p>正在查询归属变更影响…</p>}
             {impact.data && (
               <label className="check-label">
-                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                <input type="checkbox" disabled={action.disabled} checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
                 已确认影响范围：{impact.data.active_identity_snapshots} 条有效身份归属和{' '}
                 {impact.data.recruitment_snapshots} 条招募历史归属。
               </label>
             )}
           </>
         )}
-        <Failure error={action.error} />
+        <Failure error={action.error} check={action.check} />
         <button
           className="button primary"
-          disabled={action.busy || (changed && (!confirmed || !!impact.error || !impact.data || impact.refreshing))}
+          disabled={action.disabled || (changed && (!confirmed || !!impact.error || !impact.data || impact.refreshing))}
         >
           保存字典
         </button>

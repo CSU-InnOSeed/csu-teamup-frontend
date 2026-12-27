@@ -28,7 +28,7 @@ export function RecruitmentReview() {
     asset_ids?: string[]
   }>(base, admin)
   const [choosing, setChoosing] = useState(false)
-  const data = state.data
+  const data = state.error ? undefined : state.data
   const team = data?.recruitment
   const hidden = team?.moderation_status === 'HIDDEN'
   return (
@@ -58,6 +58,7 @@ export function RecruitmentReview() {
       )}
       {choosing && (
         <ReasonModal
+          reload={state.reload}
           title={hidden ? '恢复招募' : '下架招募'}
           caption="确认提交"
           required={!hidden}

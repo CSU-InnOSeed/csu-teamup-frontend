@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { admin } from '../../shared/api'
-import { useAction, useResource } from '../../shared/hooks'
+import { useMutation, useResource } from '../../shared/hooks'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
@@ -9,9 +9,9 @@ import { Modal } from '../../shared/ui/Modal'
 import { AdminTitle, BackToList, RecordCell, Table } from './components'
 
 export function CreateAdmin({ close, done }: { close: () => void; done: () => void }) {
-  const action = useAction()
+  const action = useMutation(done)
   return (
-    <Modal title="新增管理员" onClose={close} closeDisabled={action.busy}>
+    <Modal title="新增管理员" onClose={action.check ?? close} closeDisabled={action.busy}>
       <form
         className="form-grid"
         onSubmit={(e) => {
@@ -24,11 +24,11 @@ export function CreateAdmin({ close, done }: { close: () => void; done: () => vo
         }}
       >
         <Field label="管理员用户名" required>
-          <input name="username" required minLength={3} maxLength={64} />
+          <input name="username" disabled={action.disabled} required minLength={3} maxLength={64} />
         </Field>
         <Field label="临时密码" required>
           <input
-            name="password"
+            name="password" disabled={action.disabled}
             type="password"
             autoComplete="new-password"
             required
@@ -36,9 +36,9 @@ export function CreateAdmin({ close, done }: { close: () => void; done: () => vo
             maxLength={72}
           />
         </Field>
-        <Failure error={action.error} />
-        <button className="button primary" disabled={action.busy}>
-          创建
+        <Failure error={action.error} check={action.check} />
+        <button className="button primary" disabled={action.disabled}>
+          {action.busy ? '创建中…' : '创建'}
         </button>
       </form>
     </Modal>
@@ -54,7 +54,7 @@ export function AdminRoles() {
     base,
     admin,
   )
-  const action = useAction()
+  const action = useMutation(() => { setChange(undefined); source.reload() })
   return (
     <>
       <AdminTitle title="管理员角色">
@@ -92,13 +92,13 @@ export function AdminRoles() {
         </Section>
       )}
       {change && (
-        <Modal title={change.revoke ? '撤销角色' : '授予角色'} onClose={() => setChange(undefined)} closeDisabled={action.busy}>
+        <Modal title={change.revoke ? '撤销角色' : '授予角色'} onClose={action.check ?? (() => setChange(undefined))} closeDisabled={action.busy}>
           <div className="form-grid">
             <p>确认{change.revoke ? '撤销' : '授予'}管理员 {id} 的 {change.role} 角色？</p>
-            <Failure error={action.error} />
+            <Failure error={action.error} check={action.check} />
             <button
               className={'button ' + (change.revoke ? 'danger' : 'primary')}
-              disabled={action.busy}
+              disabled={action.disabled}
               onClick={() => void action.run(async () => {
                 await admin.getJson(base + '/' + change.role, { method: change.revoke ? 'DELETE' : 'PUT' })
                 setNotice('已' + (change.revoke ? '撤销' : '授予') + change.role + ' 角色')
