@@ -21,6 +21,9 @@ export default defineConfig(({ mode }) => {
   const proxy = { '/admin/api/v1': { target } }
   return {
     base: '/admin/',
+    // The full admin stylesheet is about 8 KB gzipped. Keep route JS lazy and
+    // avoid loading several tiny CSS files when opening a review link.
+    build: { cssCodeSplit: false },
     plugins: [
       react(),
       { name: 'admin-root', configureServer: redirectAdminRoot, configurePreviewServer: redirectAdminRoot },
