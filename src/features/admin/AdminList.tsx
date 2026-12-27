@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { admin } from '../../shared/api'
-import { useEntries, useResource } from '../../shared/hooks'
-import { categoryNames } from '../../shared/model'
+import { useEntries, useResource, useSchoolChoices } from '../../shared/hooks'
+import { categoryNames, type Entry } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { Pager } from '../../shared/ui/Pager'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
+import { SchoolSelect } from './SchoolSelect'
 import { SuggestionReview } from './SuggestionReview'
 import { sectionTitle } from './navigation'
 import { CreateAdmin } from './AdminRoles'
@@ -44,7 +45,9 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const [notice, setNotice] = useState('')
   const [creating, setCreating] = useState(false)
   const cities = useEntries(kind === 'recruitments' ? '/cities' : null, admin)
-  const schools = useEntries(kind === 'recruitments' ? '/schools' : null, admin)
+  const schools = useSchoolChoices(kind === 'recruitments')
+  const [school, setSchool] = useState<Entry | undefined>(() => params.school_id
+    ? { id: params.school_id, name: '学校编号 ' + params.school_id } : undefined)
   const state = useResource<(ListRow | { recruitment: ListRow })[]>(
     listPath(kind, filters),
     admin,
@@ -106,16 +109,10 @@ export function AdminList({ kind }: { kind: ListKind }) {
                   ))}
                 </select>
               </Field>
-              <Field label="学校">
-                <select key={String(schools.loading)} disabled={schools.loading || !!schools.error} name="school_id" defaultValue={params.school_id}>
-                  <option value="">全部学校</option>
-                  {schools.data?.map((school) => (
-                    <option key={school.id} value={school.id}>
-                      {school.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <SchoolSelect
+                entries={schools.data} value={school} onChange={setSchool}
+                disabled={schools.loading || !!schools.error} all
+              />
               <Field label="城市">
                 <select key={String(cities.loading)} disabled={cities.loading || !!cities.error} name="city_id" defaultValue={params.city_id}>
                   <option value="">全部城市</option>
@@ -163,6 +160,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
           {keys.length > 0 && (
             <button type="button" className="button" onClick={(event) => {
               event.currentTarget.form?.reset()
+              setSchool(undefined)
               setNotice('')
               setOffset(0, '', {})
             }}>

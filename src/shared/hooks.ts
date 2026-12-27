@@ -45,6 +45,22 @@ async function readEntries(api: Api, path: string, signal: AbortSignal) {
   }
 }
 
+export function useSearchTerm(value: string) {
+  const text = value.trim()
+  const [term, setTerm] = useState(text)
+  useEffect(() => {
+    if (term === text) return
+    const timer = window.setTimeout(() => setTerm(text), 250)
+    return () => window.clearTimeout(timer)
+  }, [term, text])
+  return term
+}
+
+// School names are searchable server-side. Load only the first page for the common case.
+export function useSchoolChoices(enabled: boolean) {
+  return useResource<Entry[]>(enabled ? '/schools?limit=50&offset=0' : null)
+}
+
 export function useEntries(path: string | null, api = admin) {
   return useResource(path, api, 0, readEntries)
 }

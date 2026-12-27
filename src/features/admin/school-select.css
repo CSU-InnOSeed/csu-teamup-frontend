@@ -1,0 +1,26 @@
+.school-results {
+  display: grid;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(46dvh, 390px);
+  margin-bottom: 12px;
+}
+.school-results button {
+  min-height: 46px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  background: white;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.school-results button:hover,
+.school-results button:focus-visible {
+  background: var(--blue-soft);
+  outline-offset: -2px;
+}
+.school-results small { white-space: nowrap; }

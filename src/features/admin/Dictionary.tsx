@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { admin, query } from '../../shared/api'
-import { useAction, useEntries, useResource } from '../../shared/hooks'
+import { useAction, useEntries, useResource, useSchoolChoices, useSearchTerm } from '../../shared/hooks'
 import { type Category, type Entry } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { Pager } from '../../shared/ui/Pager'
+import { SchoolSelect } from './SchoolSelect'
 import { AdminTitle, RecordCell, StatusBadge, Table } from './components'
 
 type DictionaryKind = 'cities' | 'schools' | 'campuses' | 'categories'
@@ -19,20 +20,26 @@ const dictionaries: Record<DictionaryKind, string> = {
 type DictionaryEntry = Partial<Entry> & Partial<Category>
 export function Dictionary() {
   const [kind, setKind] = useState<DictionaryKind>('cities')
-  const [school, setSchool] = useState('')
+  const [school, setSchool] = useState<Entry>()
+  const schoolId = school?.id || ''
   const [keyword, setKeyword] = useState('')
   const [offset, setOffset] = useState(0)
   const [edit, setEdit] = useState<DictionaryEntry>()
-  const schools = useEntries(kind === 'campuses' ? '/schools' : null, admin)
+  const schools = useSchoolChoices(kind === 'campuses')
+  const term = useSearchTerm(keyword)
+  const typing = kind === 'schools' && keyword.trim() !== term
   const cities = useEntries(kind === 'campuses' ? '/cities' : null, admin)
   const paginated = kind === 'schools' || kind === 'cities'
   const path =
     kind === 'campuses'
-      ? school
-        ? '/schools/' + school + '/campuses'
+      ? schoolId
+        ? '/schools/' + schoolId + '/campuses'
         : null
-      : query('/' + kind, { offset, limit: paginated ? 21 : 20, q: kind === 'schools' ? keyword : '' })
-  const entries = useResource<DictionaryEntry[]>(path, admin)
+      : query('/' + kind, { offset, limit: paginated ? 21 : 20, q: kind === 'schools' ? term : '' })
+  const entries = useResource<DictionaryEntry[]>(typing ? null : path, admin)
+  const busy = typing || entries.loading || entries.refreshing || !!entries.error
+  const citiesById = new Map(cities.data?.map(city => [city.id, city.name]))
+  const campusReady = schoolId && !cities.loading && !cities.error && !schools.error
   const rows = paginated ? entries.data?.slice(0, 20) : entries.data
   return (
     <>
@@ -40,7 +47,7 @@ export function Dictionary() {
         {kind !== 'categories' && (
           <button
             className="button primary"
-            disabled={kind === 'campuses' && !school}
+            disabled={busy || (kind === 'campuses' && !campusReady)}
             onClick={() => setEdit({ enabled: true })}
           >
             新增{dictionaries[kind]}
@@ -66,16 +73,10 @@ export function Dictionary() {
             </select>
           </Field>
           {kind === 'campuses' && (
-            <Field label="学校">
-              <select value={school} onChange={(e) => setSchool(e.target.value)}>
-                <option value="">选择学校</option>
-                {schools.data?.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <SchoolSelect
+              entries={schools.data} value={school} onChange={setSchool}
+              disabled={schools.loading || !!schools.error}
+            />
           )}
           {kind === 'schools' && (
             <Field label="搜索学校">
@@ -94,13 +95,13 @@ export function Dictionary() {
         <Failure
           error={entries.error || schools.error || cities.error}
           retry={() => {
-            entries.reload()
-            schools.reload()
-            cities.reload()
+            if (entries.error) entries.reload()
+            if (schools.error) schools.reload()
+            if (cities.error) cities.reload()
           }}
         />
-        {entries.loading && <Skeleton count={1} />}
-        {path && entries.data?.length === 0 && <Empty title="暂无字典记录" />}
+        {(typing || entries.loading) && <Skeleton count={1} />}
+        {path && !busy && entries.data?.length === 0 && <Empty title="暂无字典记录" />}
         {kind === 'campuses' && !school && <Empty title="请选择学校查看校区" />}
         {!!rows?.length && (
           <Table records="dictionary" caption={dictionaries[kind]} headings={['名称', ...(kind === 'campuses' ? ['归属城市'] : []), '状态', '操作']}>
@@ -109,7 +110,7 @@ export function Dictionary() {
                 <RecordCell field="name" label="名称">{entry.name}</RecordCell>
                 {kind === 'campuses' && (
                   <RecordCell field="city" label="归属城市">
-                    {cities.data?.find(city => city.id === entry.city_id)?.name || entry.city_id}
+                    {citiesById.get(entry.city_id || '') || entry.city_id}
                   </RecordCell>
                 )}
                 <RecordCell field="status" label="状态">
@@ -118,7 +119,7 @@ export function Dictionary() {
                   </StatusBadge>
                 </RecordCell>
                 <td className="record-actions">
-                  <button className="link-button accent" onClick={() => setEdit(entry)}>
+                  <button className="link-button accent" disabled={busy || (kind === 'campuses' && !campusReady)} onClick={() => setEdit(entry)}>
                     编辑
                   </button>
                 </td>
@@ -134,12 +135,10 @@ export function Dictionary() {
           complete={() => {
             setEdit(undefined)
             entries.reload()
-            schools.reload()
-            cities.reload()
           }}
           entry={edit}
           kind={kind}
-          school={school}
+          school={schoolId}
           cities={cities.data || []}
         />
       )}
@@ -179,11 +178,14 @@ function EditDictionary({
         onSubmit={(e) => {
           e.preventDefault()
           const data = new FormData(e.currentTarget)
+          if (changed && (!confirmed || impact.error || !impact.data || impact.refreshing)) return
           void action.run(async () => {
+            const name = String(data.get('name') || '').trim()
+            if (!name) throw new Error('名称不能只包含空格。')
             await admin.getJson('/' + kind + (key ? '/' + key : ''), {
               method: key ? 'PATCH' : 'POST',
               body: {
-                name: String(data.get('name') || '').trim(),
+                name,
                 enabled: data.has('enabled'),
                 school_id: isCampus ? school : undefined,
                 city_id: isCampus ? city : undefined,
@@ -236,7 +238,7 @@ function EditDictionary({
         <Failure error={action.error} />
         <button
           className="button primary"
-          disabled={action.busy || (changed && (!confirmed || !impact.data))}
+          disabled={action.busy || (changed && (!confirmed || !!impact.error || !impact.data || impact.refreshing))}
         >
           保存字典
         </button>
