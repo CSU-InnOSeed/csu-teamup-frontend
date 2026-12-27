@@ -5,7 +5,7 @@ import { useResource } from '../../shared/hooks'
 import { contactNames, type RecruitInput } from '../../shared/model'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Section } from '../../shared/ui/Layout'
-import { SecureImage } from '../../shared/ui/Media'
+import { PhotoGallery } from '../../shared/ui/Media'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
 import { TeamFacts } from '../recruitment/TeamFacts'
 import { AdminTitle, BackToList } from './components'
@@ -50,18 +50,7 @@ export function RecruitmentReview() {
             </p>
           ) : null}
           {data.moderation_reason && <p>下架原因 {data.moderation_reason}</p>}
-          <div className="photo-grid">
-            {(data.asset_ids || team.asset_ids || []).map((asset) => (
-              <SecureImage
-                key={asset}
-                api={admin}
-                path={base + '/assets/' + asset}
-                previewable
-                alt="招募图片"
-                className="asset-photo"
-              />
-            ))}
-          </div>
+          <PhotoGallery base={base} assets={data.asset_ids || team.asset_ids} alt="招募图片" />
           <button className={'button ' + (hidden ? 'primary' : 'danger')} disabled={state.refreshing} onClick={() => setChoosing(true)}>
             {hidden ? '恢复招募' : '下架招募'}
           </button>

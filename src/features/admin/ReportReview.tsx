@@ -6,7 +6,7 @@ import { contactNames, dateLabel, type Contact } from '../../shared/model'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
-import { SecureImage } from '../../shared/ui/Media'
+import { PhotoGallery } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { AdminTitle, BackToList, StatusBadge } from './components'
 import { cell, type ListRow } from './listConfig'
@@ -55,7 +55,7 @@ export function ReportReview() {
               {evidence.loading && <Skeleton count={1} />}
               {evidence.data?.length === 0 && <p>证据已清理</p>}
               {!evidence.error && evidence.data?.map((row, index) => (
-                <article className="panel" key={index}>
+                <article className="report-evidence" key={index}>
                   <small>{row.sender_role} · {dateLabel(row.sent_at)}</small>
                   <p className="article">{row.body}</p>
                 </article>
@@ -63,20 +63,9 @@ export function ReportReview() {
             </div>
           )}
           {item.resolution && <p>处理结论 {item.resolution}</p>}
-          <div className="photo-grid">
-            {state.data?.asset_ids?.map((asset) => (
-              <SecureImage
-                key={asset}
-                api={admin}
-                path={base + '/assets/' + asset}
-                previewable
-                alt="举报证据"
-                className="asset-photo"
-              />
-            ))}
-          </div>
+          <PhotoGallery base={base} assets={state.data?.asset_ids} alt="举报证据" />
           {open && (
-            <div className="inline wrap">
+            <div className="review-actions inline wrap">
               {item.status === 'OPEN' && (
                 <button className="button" disabled={state.blocked} onClick={() => choose('IN_REVIEW')}>
                   开始处理
@@ -106,12 +95,7 @@ export function ReportReview() {
                       {contactNames[entry.type]} {entry.value}
                     </p>
                     {entry.asset_id && (
-                      <SecureImage
-                        api={admin}
-                        path={base + '/contact/assets/' + entry.asset_id}
-                        className="asset-photo"
-                        alt="涉事联系二维码"
-                      />
+                      <PhotoGallery base={base + '/contact'} assets={[entry.asset_id]} alt="涉事联系二维码" />
                     )}
                   </div>
                 ))}

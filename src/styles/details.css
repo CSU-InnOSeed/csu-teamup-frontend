@@ -137,8 +137,3 @@ html:has(dialog[open]) {
   padding-top: 2px;
   line-height: 1.65;
 }
-.admin-main .photo-grid .upload-preview {
-  aspect-ratio: auto;
-  padding: 0;
-  border: 0;
-}

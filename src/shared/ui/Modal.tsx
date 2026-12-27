@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type KeyboardEventHandler, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Section } from './Layout'
 
 export function Modal({
@@ -8,6 +8,7 @@ export function Modal({
   className,
   dismissOnBackdrop = false,
   closeDisabled = false,
+  onKeyDown,
 }: {
   title: string
   onClose: () => void
@@ -15,6 +16,7 @@ export function Modal({
   className?: string
   dismissOnBackdrop?: boolean
   closeDisabled?: boolean
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>
 }) {
   const [closing, setClosing] = useState(false)
   const close = useRef(onClose)
@@ -53,6 +55,8 @@ export function Modal({
       data-closing={closing || undefined}
       ref={dialog}
       aria-label={title}
+      onKeyDown={onKeyDown}
+      inert={closing}
       onClick={(event) => {
         if (!dismissOnBackdrop || event.target !== event.currentTarget) return
         const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect()

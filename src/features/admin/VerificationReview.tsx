@@ -1,17 +1,17 @@
 import { verificationReason } from '../../shared/errorMessages'
 import { type FormEvent, useState } from 'react'
 import { useParams } from 'react-router'
-import { admin } from '../../shared/api'
 import { verificationStatusNames } from '../../shared/model'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
-import { SecureImage } from '../../shared/ui/Media'
+import { PhotoGallery } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { When } from '../../shared/ui/When'
 import { AdminTitle, BackToList, StatusBadge } from './components'
 import { ReviewResult } from './ReviewResult'
 import { useReview } from './useReview'
+import './verification.css'
 
 type ReviewData = {
   applicant_nickname?: string
@@ -109,28 +109,35 @@ export function VerificationReview() {
       </AdminTitle>
       <ReviewResult kind="verification-requests" {...source.result} />
       {data && (
-        <Section className="stack">
-          <div className="spread">
+        <Section className="verification">
+          <div className="verification-heading spread wrap">
             <h2>申请单 {data.verification.id}</h2>
             <StatusBadge status={data.verification.status}>
               {verificationStatusNames[data.verification.status] || data.verification.status}
             </StatusBadge>
           </div>
-          <p>申请人昵称：{data.applicant_nickname || '—'}</p>
-          <p>
-            学校：{data.school_name || '—'} · 校区：{data.campus_name || '—'}
-          </p>
-          <p>
-            提交时间 <When date={data.verification.created_at} /> · 处理期限{' '}
-            <When date={data.verification.review_by} />
-          </p>
-          <p>
-            真实姓名 {data.document.name} · 学号 {data.document.student_no}
-          </p>
-          <p>证件到期日期 {expiry}</p>
-          {data.document.note && <p>补充说明 {data.document.note}</p>}
-          {data.verification.reason && <p>处理原因 {verificationReason(data.verification.reason)}</p>}
-          <div className="inline wrap">
+          <dl className="verification-facts">
+            <div><dt>申请人昵称</dt><dd>{data.applicant_nickname || '—'}</dd></div>
+            <div><dt>学校</dt><dd>{data.school_name || '—'}</dd></div>
+            <div><dt>校区</dt><dd>{data.campus_name || '—'}</dd></div>
+            <div><dt>真实姓名</dt><dd>{data.document?.name || '—'}</dd></div>
+            <div><dt>学号</dt><dd>{data.document?.student_no || '—'}</dd></div>
+            <div><dt>证件到期日期</dt><dd>{expiry}</dd></div>
+            <div><dt>提交时间</dt><dd><When date={data.verification.created_at} full /></dd></div>
+            <div><dt>处理期限</dt><dd>{data.verification.review_by ? <When date={data.verification.review_by} full /> : '—'}</dd></div>
+            {data.document?.note && <div><dt>补充说明</dt><dd className="article">{data.document.note}</dd></div>}
+            {data.verification.reason && <div><dt>处理原因</dt><dd>{verificationReason(data.verification.reason)}</dd></div>}
+          </dl>
+          <section className="verification-materials" id="document" aria-label="认证材料">
+            <div className="spread">
+              <h2>认证材料</h2>
+              {!!data.asset_ids?.length && <small>{data.asset_ids.length} 张 · 点击放大</small>}
+            </div>
+            {data.asset_ids?.length ? (
+              <PhotoGallery base={base} assets={data.asset_ids} alt="带水印的认证材料" />
+            ) : <p className="muted">暂无可查看的材料</p>}
+          </section>
+          <div className="verification-actions inline wrap">
             {data.verification.status === 'PENDING' && (
               <>
                 <button className="button primary" disabled={source.blocked} onClick={() => choose('approve')}>
@@ -147,20 +154,6 @@ export function VerificationReview() {
               </button>
             )}
           </div>
-          {Boolean(data.asset_ids?.length) && (
-            <div className="photo-grid">
-              {data.asset_ids.map((asset) => (
-                <SecureImage
-                  key={asset}
-                  previewable
-                  api={admin}
-                  path={base + '/assets/' + asset}
-                  alt="带水印的认证材料"
-                  className="asset-photo"
-                />
-              ))}
-            </div>
-          )}
         </Section>
       )}
       {decision && (
@@ -172,7 +165,7 @@ export function VerificationReview() {
           onClose={() => setDecision(undefined)}
         >
           <form className="form-grid" onSubmit={submit}>
-            <p>申请单 {id} · {data?.applicant_nickname || data?.document.name}</p>
+            <p>申请单 {id} · {data?.applicant_nickname || data?.document?.name}</p>
             {decision === 'revoke' && <p>将撤销该用户当前的校园认证，并暂停其发起的招募。请核对用户和原因。</p>}
             {decision === 'approve' && (
               <>
@@ -223,7 +216,7 @@ export function VerificationReview() {
               />
             </Field>
             <Failure error={action.error} />
-            <button className="button primary" disabled={action.busy || blocked}>
+            <button className={'button ' + (decision === 'approve' ? 'primary' : 'danger')} disabled={action.busy || blocked}>
               {action.busy ? '提交中…' : submitLabel}
             </button>
           </form>

@@ -1,5 +1,5 @@
 import { Section } from '../../shared/ui/Layout'
-import { SecureImage } from '../../shared/ui/Media'
+import { PhotoGallery } from '../../shared/ui/Media'
 import { When } from '../../shared/ui/When'
 
 export type FeedbackItem = {
@@ -13,7 +13,7 @@ export type FeedbackItem = {
   decided_at?: string
 }
 
-export type FeedbackDetail = FeedbackItem & { asset_ids: string[] }
+export type FeedbackDetail = FeedbackItem & { asset_ids?: string[] }
 
 export function FeedbackStatus({ status }: Pick<FeedbackItem, 'status'>) {
   return status === 'OPEN'
@@ -31,20 +31,8 @@ export function FeedbackContent({ item }: { item: FeedbackDetail }) {
         </div>
         <small>反馈编号 {item.id} · 用户编号 {item.user_id}</small>
         {item.message && <p className="article">{item.message}</p>}
-        {item.asset_ids.length > 0 && (
-          <div className="photo-grid">
-            {item.asset_ids.map((asset, index) => (
-              <SecureImage
-                key={asset}
-                path={'/feedback/' + item.id + '/assets/' + asset}
-                alt={'反馈图片 ' + (index + 1)}
-                className="asset-photo"
-                previewable
-              />
-            ))}
-          </div>
-        )}
-        {item.image_count > item.asset_ids.length && <small>部分反馈图片已过保留期。</small>}
+        <PhotoGallery base={'/feedback/' + item.id} assets={item.asset_ids} alt="反馈图片" numbered />
+        {item.image_count > (item.asset_ids?.length || 0) && <small>部分反馈图片已过保留期。</small>}
       </Section>
       {item.resolution && (
         <Section className="feedback-content">

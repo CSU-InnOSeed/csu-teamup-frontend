@@ -90,64 +90,11 @@ textarea {
   color: var(--blue-dark);
   font-size: 0.9rem;
 }
-.upload-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  aspect-ratio: 1;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #f7f9fc;
-  font-size: 0.83rem;
-}
-.upload-preview {
-  cursor: zoom-in;
-}
-.upload-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-dialog.image-preview-dialog {
-  width: min(calc(100% - 26px), 800px);
-}
-.image-preview-dialog img {
-  display: block;
-  margin: 8px auto 0;
-  width: 100%;
-  max-height: 68dvh;
-  object-fit: contain;
-}
 .article {
   white-space: pre-wrap;
-}
-.photo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
-  gap: 8px;
-}
-.asset-photo {
-  border-radius: 10px;
-  width: 100%;
-  max-height: 300px;
-  object-fit: contain;
-  background: #f1f4f9;
 }
 .feedback-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-}
-.panel.feedback-content .photo-grid {
-  margin-top: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 640px;
-}
-.feedback-content .asset-photo {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
 }

@@ -1,0 +1,109 @@
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+.photo-error,
+.upload-preview {
+  width: 100%;
+  min-height: 110px;
+  border-radius: 10px;
+  background: #f1f4f9;
+  color: var(--muted);
+  font-size: .9rem;
+  padding: 0;
+}
+.photo-error {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding-top: 12px;
+}
+.upload-preview {
+  position: relative;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.asset-photo {
+  width: 100%;
+  height: auto;
+  max-height: 330px;
+  object-fit: contain;
+}
+.photo-expand {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: rgb(15 30 53 / 74%);
+  color: white;
+}
+.upload-preview:hover .photo-expand { background: var(--blue-dark); }
+.feedback-content .photo-grid { max-width: 740px; }
+.feedback-content .asset-photo { max-height: 240px; }
+.contact-row .photo-grid { max-width: 280px; }
+dialog.image-preview-dialog {
+  width: min(calc(100% - 24px), 1050px);
+  max-height: calc(100dvh - 24px);
+}
+.image-preview-dialog > .panel { padding: 12px 16px; }
+.image-preview-dialog > .panel > .spread:first-child { border-bottom: 0; padding: 0; margin: 0 0 8px; }
+.photo-frame {
+  container-type: size;
+  height: min(68dvh, calc(100dvh - 174px));
+  min-height: 145px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #162237;
+  border-radius: 8px;
+}
+.photo-canvas {
+  position: relative;
+  overflow: clip;
+}
+.photo-canvas img {
+  position: absolute;
+  max-width: none;
+  top: 50%;
+  left: 50%;
+  object-fit: contain;
+}
+.photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 22px;
+  margin-top: 10px;
+  color: var(--ink);
+}
+.photo-tools .inline { gap: 3px; }
+.photo-tools span {
+  text-align: center;
+  min-width: 52px;
+  font-size: .92rem;
+  font-variant-numeric: tabular-nums;
+}
+.photo-tools button {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--paper);
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--ink);
+  font-size: .92rem;
+  padding: 6px;
+}
+.photo-tools button:hover:not(:disabled) {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+@media (max-width: 500px) {
+  .image-preview-dialog > .panel { padding: 10px; }
+  .photo-frame { height: min(61dvh, calc(100dvh - 220px)); }
+}

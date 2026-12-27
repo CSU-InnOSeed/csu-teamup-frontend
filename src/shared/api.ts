@@ -188,12 +188,12 @@ function createApi(namespace: string, storageKey: string) {
       ensureCurrent(owner, options?.signal)
       return data as T
     },
-    blob(path: string) {
+    blob(path: string, retry = false) {
       // Only coalesce concurrent reads. The server controls storage and revalidation.
       const pending = pendingImages.get(path)
       if (pending) return pending
       const owner = generation
-      const request = response(owner, path, { cache: 'default' })
+      const request = response(owner, path, { cache: retry ? 'no-store' : 'default' })
         .then((result) => result.blob())
         .then((blob) => {
           ensureCurrent(owner)
