@@ -83,6 +83,32 @@ test('角色授权冲突后查询并呈现实际角色，不重复赋权', async
   expect(writes).toBe(1)
 })
 
+test('审核时段和申诉帮助允许留空，认证月份和申诉长度与服务端一致', async ({ page }) => {
+  const settings = {
+    version: 1, verification_months: 12, review_timeout_days: 2,
+    max_capacity: 50, review_hours: '', appeal_help: '',
+  }
+  const sent = []
+  await routes(page, (route, path, method) => {
+    if (path !== '/policy') return route.fulfill({ json: { enabled: false, version: 1 } })
+    if (method === 'PUT') {
+      sent.push(route.request().postDataJSON())
+      Object.assign(settings, sent[0], { version: 2 })
+    }
+    return route.fulfill({ json: settings })
+  })
+  await page.goto('/admin/policy')
+  const months = page.getByLabel('认证有效月数')
+  await months.fill('13')
+  expect(await months.evaluate(input => input.validity.rangeOverflow)).toBe(true)
+  await expect(page.getByLabel('申诉帮助')).toHaveAttribute('maxlength', '300')
+  await months.fill('6')
+  await button(page, '保存配置').click()
+  await expect(page.getByText('运营配置已保存。')).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toMatchObject({ verification_months: 6, appeal_help: '', review_hours: '' })
+})
+
 test('配置并发编辑时核对服务器版本，保留未确认输入，重新编辑清除已保存提示', async ({ page }) => {
   const sent = []
   const policy = {

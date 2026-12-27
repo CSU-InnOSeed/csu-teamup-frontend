@@ -69,7 +69,6 @@ export function Policy() {
               }
               setDone(false)
               void action.run(async () => {
-                if (!input.review_hours || !input.appeal_help) throw new Error('审核时段和申诉帮助不能只包含空格。')
                 try {
                   await admin.getJson('/policy', { method: 'PUT', body: input })
                 } catch (error) {
@@ -91,7 +90,7 @@ export function Policy() {
                     name="verification_months"
                     required
                     min={1}
-                    max={24}
+                    max={12}
                     defaultValue={data.verification_months}
                   />
                 </Field>
@@ -116,15 +115,14 @@ export function Policy() {
                   defaultValue={data.max_capacity}
                 />
               </Field>
-              <Field label="审核时段" required>
-                <input name="review_hours" maxLength={200} required defaultValue={data.review_hours} />
+              <Field label="审核时段（选填）">
+                <input name="review_hours" maxLength={200} defaultValue={data.review_hours} />
               </Field>
-              <Field label="申诉帮助" required>
+              <Field label="申诉帮助（选填）">
                 <textarea
                   name="appeal_help"
-                  maxLength={1000}
+                  maxLength={300}
                   rows={4}
-                  required
                   defaultValue={data.appeal_help}
                 />
               </Field>
