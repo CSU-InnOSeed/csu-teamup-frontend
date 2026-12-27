@@ -95,6 +95,7 @@
   gap: 8px;
 }
 .review-notice:focus { outline: none; }
+.review-notice .banner .button { flex: none; }
 .review-notice .banner {
   background: #e6f6ef;
   color: #105f43;

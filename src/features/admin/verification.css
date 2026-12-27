@@ -52,6 +52,14 @@
 .verification-materials .asset-photo { height: clamp(130px, 13vw, 200px); }
 .verification-materials .upload-preview:first-child .asset-photo { height: clamp(210px, 24vw, 380px); }
 .verification-materials .upload-preview:only-child .asset-photo { height: clamp(300px, 34vw, 510px); }
+@media (min-width: 761px) {
+  .verification-materials .photo-grid[data-count="2"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .verification-materials .photo-grid[data-count="2"] .upload-preview .asset-photo {
+    height: clamp(190px, 17vw, 268px);
+  }
+}
 @media (max-width: 760px) {
   .verification {
     grid-template-columns: minmax(0, 1fr);

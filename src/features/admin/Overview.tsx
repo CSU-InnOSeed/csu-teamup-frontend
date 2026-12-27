@@ -68,6 +68,7 @@ export function Overview() {
   const counts = useResource<Counts>('/overview', admin, 30000)
   const stats = useResource<Stats>(details ? '/stats' : null, admin)
   const refreshing = users.refreshing || counts.refreshing || stats.refreshing
+  const loading = users.loading || counts.loading || stats.loading
   function refresh() {
     users.reload()
     counts.reload()
@@ -91,7 +92,7 @@ export function Overview() {
           </button>
           <button
             className="button overview-refresh"
-            disabled={refreshing}
+            disabled={loading || refreshing}
             onClick={refresh}
           >
             <Icon name="refresh" size={16} />{refreshing ? '刷新中' : '刷新'}

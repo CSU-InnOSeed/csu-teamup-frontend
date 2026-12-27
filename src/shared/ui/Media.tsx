@@ -21,8 +21,10 @@ type Photo = { path: string; alt: string }
 function Gallery({ photos }: { photos: Photo[] }) {
   const [active, setActive] = useState<number>()
   const [urls, setUrls] = useState<Record<number, string>>({})
+  const previous = photos.findLastIndex((_, i) => active !== undefined && i < active && !!urls[i])
+  const next = photos.findIndex((_, i) => active !== undefined && i > active && !!urls[i])
   return (
-    <div className="photo-grid">
+    <div className="photo-grid" data-count={photos.length}>
       {photos.map((photo, index) => (
         <Thumbnail
           key={photo.path}
@@ -35,8 +37,8 @@ function Gallery({ photos }: { photos: Photo[] }) {
       {active !== undefined && (
         <Preview
           alt={photos[active].alt} url={urls[active]} index={active} total={photos.length}
-          previous={urls[active - 1] ? () => setActive(active - 1) : undefined}
-          next={urls[active + 1] ? () => setActive(active + 1) : undefined}
+          previous={previous >= 0 ? () => setActive(previous) : undefined}
+          next={next >= 0 ? () => setActive(next) : undefined}
           close={() => setActive(undefined)}
         />
       )}
@@ -111,6 +113,10 @@ function Preview({ url, alt, index, total, previous, next, close }: PreviewProps
   const percent = Math.round(scale * 100) + '%'
   useLayoutEffect(() => {
     const box = frame.current!
+    // A navigation or zoom button can disable itself and send keyboard focus to the page.
+    if (document.activeElement === document.body || document.activeElement?.matches(':disabled')) {
+      box.focus({ preventScroll: true })
+    }
     box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2
     box.scrollTop = (box.scrollHeight - box.clientHeight) / 2
   }, [scale, angle, index])
@@ -153,24 +159,24 @@ function Preview({ url, alt, index, total, previous, next, close }: PreviewProps
       <div className="photo-tools">
         {total > 1 && (
           <div className="inline">
-            <button type="button" aria-label="上一张" disabled={!previous} onClick={() => change(previous)}>
+            <button type="button" aria-label="上一张" title="上一张（向左键）" disabled={!previous} onClick={() => change(previous)}>
               <Icon name="back" />
             </button>
             <span role="status">{index + 1} / {total}</span>
-            <button type="button" aria-label="下一张" disabled={!next} onClick={() => change(next)}>
+            <button type="button" aria-label="下一张" title="下一张（向右键）" disabled={!next} onClick={() => change(next)}>
               <Icon name="chevron" />
             </button>
           </div>
         )}
         <div className="inline">
-          <button type="button" aria-label="缩小" disabled={scale <= 1} onClick={() => zoom(-.5)}>
+          <button type="button" aria-label="缩小" title="缩小（-）" disabled={scale <= 1} onClick={() => zoom(-.5)}>
             <Icon name="minus" />
           </button>
           <span aria-live="polite">{percent}</span>
-          <button type="button" aria-label="放大" disabled={scale >= 4} onClick={() => zoom(.5)}>
+          <button type="button" aria-label="放大" title="放大（+）" disabled={scale >= 4} onClick={() => zoom(.5)}>
             <Icon name="plus" />
           </button>
-          <button type="button" aria-label="顺时针旋转" onClick={rotate}><Icon name="rotate" /></button>
+          <button type="button" aria-label="顺时针旋转" title="顺时针旋转（R）" onClick={rotate}><Icon name="rotate" /></button>
           <button type="button" onClick={reset}>复位</button>
         </div>
       </div>

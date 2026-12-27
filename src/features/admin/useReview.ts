@@ -39,7 +39,7 @@ export function useReview<T>(path: string, statusOf: (item: T) => string) {
   return {
     data, action, submit, blocked,
     result: {
-      error: uncertain || source.error,
+      error: uncertain || (source.refreshing ? undefined : source.error),
       uncertain: !!uncertain,
       loading: source.loading || source.refreshing,
       receipt, stale, check,

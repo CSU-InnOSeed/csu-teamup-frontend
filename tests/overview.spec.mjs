@@ -39,6 +39,7 @@ async function mockDashboard(page, respond) {
 
 test('首页展示北京时间、同期差和连续注册趋势，只有展开后才请求详细分析', async ({ page }) => {
   const paths = await mockDashboard(page, () => ({ json: users() }))
+  await expect(page.getByRole('link', { name: '工作概览' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByText(/更新于.*1月1日 00:05:00/)).toBeVisible()
   const kpis = summary(page)
   await expect(kpis).toContainText('10,382')
@@ -152,6 +153,7 @@ test('窄屏触摸选择日期，切换 7 天和 30 天不撑宽页面', async (
   const page = await browser.newPage({ baseURL, viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true })
   try {
     await mockDashboard(page, () => ({ json: users() }))
+    await expect(page.getByRole('link', { name: /待审认证/ })).toBeInViewport()
     const chart = page.getByRole('slider')
     for (const [range, date] of [[7, '2026-12-26'], [30, '2026-12-03']]) {
       await button(page, `近 ${range} 天`).tap()

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const image = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360"><rect width="600" height="360"/></svg>'
 
-async function materials(page, failFirst = false) {
+async function materials(page, failId, ids = ['1', '2']) {
   const reads = []
   await page.addInitScript(() => {
     window.activeImages = new Set()
@@ -25,8 +25,8 @@ async function materials(page, failFirst = false) {
     if (path.includes('/assets/')) {
       const id = path.split('/').at(-1)
       reads.push(id)
-      if (id === '1' && failFirst) {
-        failFirst = false
+      if (id === failId) {
+        failId = undefined
         return route.fulfill({ contentType: 'image/png', body: 'bad image' })
       }
       return route.fulfill({ contentType: 'image/svg+xml', body: image })
@@ -34,7 +34,7 @@ async function materials(page, failFirst = false) {
     if (path.endsWith('/verification-requests')) return route.fulfill({ json: [] })
     return route.fulfill({ json: {
       verification: { status: 'PENDING', user_id: '21', id: '72', version: 1 },
-      document: { name: '测试同学', student_no: 'D'.repeat(40) }, asset_ids: ['1', '2'],
+      document: { name: '测试同学', student_no: 'D'.repeat(40) }, asset_ids: ids,
     } })
   })
   await page.goto('/admin/verification-requests/72')
@@ -84,7 +84,7 @@ for (const width of [320, 1360]) {
 }
 
 test('损坏的材料可单张重试，其他已读取的证据不重新下载', async ({ page }) => {
-  const reads = await materials(page, true)
+  const reads = await materials(page, '1')
   await expect(page.getByText('图片无法读取')).toBeVisible()
   await expect(button(page, '预览带水印的认证材料 2')).toBeEnabled()
   await button(page, '重试加载').click()
@@ -92,4 +92,21 @@ test('损坏的材料可单张重试，其他已读取的证据不重新下载',
   await expect(page.getByRole('dialog').getByRole('img')).toBeVisible()
   expect(reads.sort()).toEqual(['1', '1', '2'])
   expect(await page.evaluate(() => window.activeImages.size)).toBe(2)
+})
+
+test('中间一张无法读取时，预览仍能前后翻页并保留原始编号', async ({ page }) => {
+  await materials(page, '2', ['1', '2', '3'])
+  await expect(page.getByText('图片无法读取')).toBeVisible()
+  await expect(button(page, '预览带水印的认证材料 3')).toBeEnabled()
+  await button(page, '预览带水印的认证材料 1').click()
+  const dialog = page.getByRole('dialog')
+  await button(dialog, '下一张').click()
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt', '带水印的认证材料 3')
+  await expect(dialog.getByRole('status')).toHaveText('3 / 3')
+  await page.keyboard.press('ArrowLeft')
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt', '带水印的认证材料 1')
+  for (let i = 0; i < 6; i++) await button(dialog, '放大').click()
+  await expect(button(dialog, '放大')).toBeDisabled()
+  await page.keyboard.press('-')
+  await expect(dialog.getByText('350%')).toBeVisible()
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useEntries, useResource, useSchoolChoices } from '../../shared/hooks'
 import { categoryNames, type Entry } from '../../shared/model'
@@ -23,6 +23,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const config = listConfig[kind]
   const title = sectionTitle(kind)
   const [search, setSearch] = useSearchParams()
+  const location = useLocation()
   const filters = listFilters(kind, search)
   const { status, offset, myAudit, keys, params } = filters
   function readFilters(form: HTMLFormElement) {
@@ -46,8 +47,13 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const [creating, setCreating] = useState(false)
   const cities = useEntries(kind === 'recruitments' ? '/cities' : null, admin)
   const schools = useSchoolChoices(kind === 'recruitments')
-  const [school, setSchool] = useState<Entry | undefined>(() => params.school_id
-    ? { id: params.school_id, name: '学校编号 ' + params.school_id } : undefined)
+  const [selection, setSelection] = useState<{ key: string; entry?: Entry }>()
+  const school = selection?.key === location.key || selection?.entry?.id === params.school_id
+    ? selection?.entry
+    : params.school_id ? { id: params.school_id, name: '学校编号 ' + params.school_id } : undefined
+  function setSchool(entry?: Entry) {
+    setSelection({ key: location.key, entry })
+  }
   const state = useResource<(ListRow | { recruitment: ListRow })[]>(
     listPath(kind, filters),
     admin,
@@ -64,6 +70,11 @@ export function AdminList({ kind }: { kind: ListKind }) {
   return (
     <>
       <AdminTitle title={title}>
+        {kind !== 'admins' && !state.error && state.data && rows.length > 0 && (
+          <small className="list-count" role="status">
+            第 {offset + 1}–{offset + rows.length} 条{kind === 'feedback' && ' · 每 30 秒更新'}
+          </small>
+        )}
         {kind === 'admins' && (
           <button className="button primary" onClick={() => setCreating(true)}>
             新增管理员
@@ -72,7 +83,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
       </AdminTitle>
       <Section className="list-panel">
         <form
-          className="admin-filter" aria-label={title + '筛选'}
+          className="admin-filter" aria-label={title + '筛选'} data-quick={!keys.length || undefined}
           key={search.toString()}
           onSubmit={(event) => {
             event.preventDefault()
@@ -172,11 +183,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
               <Icon name="refresh" size={16} />{busy ? '刷新中…' : '刷新'}
             </button>
           )}
-          <small role="status" className="list-count">
-            {!state.error && state.data && rows.length > 0 && (
-              <>第 {offset + 1}–{offset + rows.length} 条{kind === 'feedback' && ' · 每 30 秒更新'}</>
-            )}
-          </small>
+          {kind === 'admins' && rows.length > 0 && <small className="list-count">第 {offset + 1}–{offset + rows.length} 条</small>}
         </form>
         {kind === 'recruitments' && (
           <Failure error={schools.error || cities.error} retry={() => { schools.reload(); cities.reload() }} />

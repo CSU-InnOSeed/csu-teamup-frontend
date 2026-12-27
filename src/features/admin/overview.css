@@ -37,7 +37,7 @@
 }
 .overview-actions .overview-refresh {
   padding: 8px 14px;
-  min-height: 40px;
+  min-height: 44px;
   background: white;
   border: 1px solid var(--line);
 }
@@ -70,6 +70,8 @@
 }
 .user-summary dt a {
   display: inline-flex;
+  min-height: 44px;
+  margin-block: -12px;
   align-items: center;
   gap: 4px;
 }
@@ -121,7 +123,7 @@
   border-radius: 10px;
 }
 .user-trend .segments button {
-  min-height: 34px;
+  min-height: 44px;
   padding-inline: 12px;
   border-radius: 7px;
 }
@@ -290,6 +292,7 @@
 
 @container (max-width: 850px) {
   .overview-middle { grid-template-columns: minmax(0, 1fr); }
+  .overview-middle .work-queue { order: -1; }
   .user-summary dl > div { padding-left: 8%; }
 }
 @container (max-width: 700px) {

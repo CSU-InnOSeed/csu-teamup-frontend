@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction } from '../../shared/hooks'
 import { BrandMark } from '../../shared/ui/BrandMark'
@@ -13,6 +13,8 @@ export function AdminNavigation() {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const home = pathname === '/admin' ? '/admin' : '/admin/'
   const action = useAction()
   const links = (
     <>
@@ -21,7 +23,7 @@ export function AdminNavigation() {
           <div key={title || 'home'} className="admin-nav-group">
             {title && <h2>{title}</h2>}
             {links.map(([path, label, icon]) => (
-              <NavLink key={path} end={!path} to={'/admin' + (path ? '/' + path : '')} onClick={close}>
+              <NavLink key={path} end={!path} to={path ? '/admin/' + path : home} onClick={close}>
                 <Icon name={icon} size={18} />{label}
               </NavLink>
             ))}
@@ -47,7 +49,7 @@ export function AdminNavigation() {
   )
   return (
     <aside className="admin-sidebar">
-      <Link to="/admin" className="admin-brand">
+      <Link to={home} className="admin-brand">
         <BrandMark />
         <span>运营后台</span>
       </Link>
